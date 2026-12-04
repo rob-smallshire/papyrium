@@ -106,3 +106,16 @@ def test_options_from_strings():
 def test_bad_options_are_configuration_errors(options, message):
     with pytest.raises(ConfigurationError, match=message):
         EpsonLX800(name="epson-lx800", **options)
+
+
+def _page_dots(data):
+    interpreter = EpsonLX800(name="epson-lx800").create_interpreter()
+    return [set(page.dots) for page in interpreter.feed(data) + interpreter.finish()]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [b"$\x2c\x00", b"\\\x2c\x00", b" A", b"Ix", b"iA", b"jA", b"pA", b"rA", b"wA"],
+)
+def test_reads_and_ignores_the_arguments_of_later_printers_commands(command):
+    assert _page_dots(b"AB\x1b" + command + b"CD\r\n\x0c") == _page_dots(b"ABCD\r\n\x0c")

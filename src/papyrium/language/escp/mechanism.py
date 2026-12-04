@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from fractions import Fraction
 
 from papyrium.core.dotfont import DotFont
@@ -160,6 +161,10 @@ class EscpMechanism:
     #: Control codes the printer ignores outright, such as BS and DEL on the
     #: Centronics GLP, rather than obeying as Epson's printers do.
     ignored_controls: frozenset[int] = frozenset()
+    #: The characters after ESC of commands the printer ignores with their
+    #: arguments, and how many bytes of arguments each has. Those of other
+    #: commands it lacks print as text.
+    ignored_commands: Mapping[str, int] = field(default_factory=dict)
     #: ESC D skips a stop not beyond the one before, and ends with the
     #: last it may take, rather than ending at the stop out of order.
     tab_stops_skip_out_of_order: bool = False

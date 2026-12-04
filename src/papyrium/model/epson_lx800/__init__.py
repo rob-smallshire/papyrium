@@ -20,6 +20,10 @@ _SKIP_PERFORATION_LINES = 6
 #: regular tabs (ESC e), skipping (ESC f) and the cut sheet feeder (ESC EM).
 _COMMANDS = (FX_COMMANDS - set("Iijp=>#")) | set("xkatef\x19")
 
+#: Other Epson printers' commands that the LX-800's firmware ignores, with how
+#: many bytes of arguments it reads for each.
+_IGNORED_COMMANDS = {"$": 2, "\\": 2} | dict.fromkeys(" Iijprw", 1)
+
 
 class EpsonLX800(PrinterModel):
     """Epson LX-800: an 80-column, 9-pin dot-matrix printer speaking ESC/P.
@@ -95,6 +99,7 @@ class EpsonLX800(PrinterModel):
             generator=CharacterGenerator(prints_adjacent_dots_once=True, nlq_emphasized=True),
             justify_nlq_only=True,
             commands=frozenset(_COMMANDS),
+            ignored_commands=_IGNORED_COMMANDS,
         )
 
     @property

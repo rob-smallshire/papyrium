@@ -421,6 +421,11 @@ class EscpInterpreter(Interpreter):
 
     def _escape(self, command: int) -> ArgumentReader:
         letter = chr(command)
+        if letter in self._mechanism.ignored_commands:
+            for _ in range(self._mechanism.ignored_commands[letter]):
+                yield
+            logger.debug("ignoring ESC %r and its arguments", letter)
+            return
         handler = self._escapes.get(letter)
         supported = self._mechanism.commands
         if handler is None or (supported is not None and letter not in supported):
