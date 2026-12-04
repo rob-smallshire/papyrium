@@ -20,10 +20,11 @@ def demo() -> bytes:
     return b"".join(
         [
             ESC + b"@" + ESC + b"x\x01",
-            ESC + b"a\x02", line("26 October 1987"),
-            ESC + b"a\x01", line(ESC + b"W\x01", "Epson LX-800", ESC + b"W\x00"),
-            ESC + b"a\x00", line(), line("Dear reader,"), line(),
-            ESC + b"a\x03", line(LETTER), ESC + b"a\x00",
+            # ESC a ends the line before it.
+            ESC + b"a\x02", b"26 October 1987",
+            ESC + b"a\x01", ESC + b"W\x01", b"Epson LX-800", ESC + b"W\x00",
+            ESC + b"a\x00", line(), line("Dear reader,"),
+            ESC + b"a\x03", LETTER.encode("ascii"), ESC + b"a\x00",
             line(),
             line(
                 "Its IBM PC table has mathematics: ", ESC + b"t\x01",
@@ -34,7 +35,7 @@ def demo() -> bytes:
             heading("Draft, and its pitches"),
             line("Pica: 10 characters to the inch"),
             line(ESC + b"M", "Elite: 12 characters to the inch", ESC + b"P"),
-            line(SI, "Condensed: 17 characters to the inch, 132 to the line", DC2),
+            line(SI, "Condensed: 17 characters to the inch, 137 to the line", DC2),
             line(
                 ESC + b"M" + SI,
                 "Condensed elite: 20 characters to the inch, 160 to the line",

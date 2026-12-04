@@ -5,8 +5,12 @@ The Epson LX-800, a 9-pin dot-matrix printer of 1987, for Papyrium. It is
 an FX-80 descendant speaking ESC/P through `papyrium.language.escp`, with
 near letter quality, condensed elite, the IBM PC character table, thirteen
 national sets and justification, and without proportional spacing.
+It obeys its commands as the LX-800's firmware does, quirks included;
 `docs/epson-lx800.md` records the behaviour followed and how it differs
 from the FX-80.
+
+The LX-800 ignores `ESC $`, which places the head, so CUPS's Epson 9-pin
+driver, which relies on it, prints garbled pages: use `star-lc10` for that.
 
 It prints with `lx800-draft` and `lx800-nlq-roman`, characters extracted
 from the LX-800's firmware ROM. The dump available has Cyrillic where the
@@ -40,9 +44,8 @@ model the printer's DIP switches and paper:
 | `nlq-font` | `lx800-nlq-roman` | The NLQ Roman characters, `ESC k 0`: an 18 x 24 dot font's name or file |
 | `nlq-sans-serif-font` | none | The NLQ Sans Serif characters, `ESC k 1`; none prints Sans Serif in Roman |
 
-Not modelled yet: user-defined characters limited to codes 58-63 and their
-NLQ form, SelecType, and the draft IBM PC graphics characters, which print
-nothing until they are decoded from the ROM.
+Not modelled yet: SelecType, and the draft IBM PC graphics characters, which
+print nothing until they are decoded from the ROM.
 
 ## Licence
 

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from papyrium.core.model import Interpreter, ModelIdentity, PrinterModel
-from papyrium.language.escp import EscpInterpreter, EscpMechanism, options
+from papyrium.language.escp import EscpMechanism, options
 from papyrium.language.escp.charsets import LX800_CHARACTER_SETS
 from papyrium.language.escp.generator import CharacterGenerator
 from papyrium.language.escp.mechanism import FX_COMMANDS
 from papyrium.model.epson_lx800 import demo
+from papyrium.model.epson_lx800.interpreter import LX800Interpreter
 
 __all__ = ["EpsonLX800"]
 
@@ -91,13 +92,14 @@ class EpsonLX800(PrinterModel):
             default_vertical_tabs=False,
             condensed_elite=True,
             nlq=True,
+            nlq_elite=True,
+            # The switch that chooses the graphics table also selects ESC 6.
+            high_codes_printable=graphics_table,
+            graphics_count_high_bits=7,
             # The LX-800 underlines with the ninth pin, in the same pass.
             underline_row=8,
             master_select_italic_underline=True,
-            carriage_return_ends_one_line_enlarged=True,
-            margins_clear_tabs=True,
             generator=CharacterGenerator(prints_adjacent_dots_once=True, nlq_emphasized=True),
-            justify_nlq_only=True,
             commands=frozenset(_COMMANDS),
             ignored_commands=_IGNORED_COMMANDS,
         )
@@ -116,4 +118,4 @@ class EpsonLX800(PrinterModel):
         return demo.demo()
 
     def create_interpreter(self) -> Interpreter:
-        return EscpInterpreter(self._mechanism)
+        return LX800Interpreter(self._mechanism)

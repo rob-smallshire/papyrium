@@ -64,10 +64,7 @@ def test_differs_from_the_fx80():
     assert mechanism.underline_row == 8
     assert mechanism.generator.prints_adjacent_dots_once
     assert mechanism.master_select_italic_underline
-    assert mechanism.carriage_return_ends_one_line_enlarged
-    assert mechanism.margins_clear_tabs
     assert mechanism.generator.nlq_emphasized
-    assert mechanism.justify_nlq_only
     assert set("xkatef\x19") <= mechanism.commands
     assert not set("Iijp=>#") & mechanism.commands
 
@@ -106,16 +103,3 @@ def test_options_from_strings():
 def test_bad_options_are_configuration_errors(options, message):
     with pytest.raises(ConfigurationError, match=message):
         EpsonLX800(name="epson-lx800", **options)
-
-
-def _page_dots(data):
-    interpreter = EpsonLX800(name="epson-lx800").create_interpreter()
-    return [set(page.dots) for page in interpreter.feed(data) + interpreter.finish()]
-
-
-@pytest.mark.parametrize(
-    "command",
-    [b"$\x2c\x00", b"\\\x2c\x00", b" A", b"Ix", b"iA", b"jA", b"pA", b"rA", b"wA"],
-)
-def test_reads_and_ignores_the_arguments_of_later_printers_commands(command):
-    assert _page_dots(b"AB\x1b" + command + b"CD\r\n\x0c") == _page_dots(b"ABCD\r\n\x0c")

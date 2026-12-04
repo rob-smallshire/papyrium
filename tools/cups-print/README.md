@@ -35,10 +35,12 @@ a 9-pin printer needs at 120 dots per inch. It places each image with
 `ESC $`, an absolute move in 1/60 inch, and also sends `ESC P`, `ESC x`
 and `ESC U`.
 
-`ESC $` came after the FX-80: of Papyrium's models only the Star LC-10
-(and LC-10 Colour) obeys it. The others, like the real printers, print
-its argument as a character and run each band's second image on from
-its first, so the page is garbled. Serve the LC-10 for this driver:
+Of Papyrium's models only the Star LC-10 (and LC-10 Colour) obeys
+`ESC $`. The FX-80 lacks it, and prints its argument as a character. The
+LX-800's firmware reads it and ignores it. Either way each band's second
+image runs on from its first, instead of filling in its odd columns, so the
+page is garbled, as it would be on the real printers. Serve the LC-10 for
+this driver:
 
 ```sh
 papyrium serve --model star-lc10 -M stationery=sheet

@@ -1,0 +1,43 @@
+# A map of the Epson LX-800's program ROM, as traced so far, in our own
+# words. tools/rom-map/disassemble.py reads it and describes its format;
+# docs/epson-lx800.md explains what it shows.
+
+# A uPD7810-family CPU; the 32K ROM is at $0000-$7FFF.
+@rom docs/local/epson-lx800/lx800.ic3c
+@listing docs/local/epson-lx800/lx800.dis
+@arch upd7810
+@segment 0000-7FFF at 0000
+@vpage 98
+
+$0080-$00BF  jumps  calt_table        The routines the one-byte CALT instructions call
+$10DF-$1110  jumps:07  control_handlers  Handlers of control codes 7-31
+$1111-$1166  jumps:30  escape_handlers   Handlers of ESC 0 to ESC Z
+$1167-$11B5  commands  escape_list    Handlers of the other ESC commands
+$2804-$7FFF  data   characters        The characters, and code not yet separated from them
+
+$012B  code  initialise         Set up from the switches; ESC @ restarts here
+$0337  code  choose_character   Choose a character's source from its code, quality, set and table
+$074A  code  horizontal_tab     HT: default, regular or listed stops
+$07B3  code  vertical_tab       VT: regular or listed stops
+$0EFC  code  bit_image          Print a bit image, on the next line if no column fits
+$102D  code  read_flag          Read an on/off argument; drop the command if it is neither
+$103A  code  read_seven_bits    Read a byte without bit 7
+$10B0  code  escape             ESC: find the command's handler
+$11B6  code  ignore_two         Read two arguments and do nothing (ESC $ and ESC \)
+$11B7  code  ignore_one         Read one argument and do nothing
+$1293  code  effective_mode     Work out which of NLQ, emphasized and condensed prints
+$12E4  code  backspace          BS
+$1334  code  line_feed          LF
+$133A  code  carriage_return    CR
+$1340  code  form_feed          FF
+$13A9  code  form_length        ESC C
+$13FA  code  justification      ESC a, after a line feed
+$1448  code  right_margin       ESC Q
+$1464  code  left_margin        ESC l
+$1489  code  cancel             CAN
+$1586  code  define_characters  ESC &
+$15F4  code  define_nlq         Store one NLQ download character
+$1768  code  justify            Place or spread the line as ESC a asked
+$1793  code  justify_fully      Spread the line's spaces
+$1AAF  code  read_byte          Wait for the next byte received
+$27C0  code  feed_position      Keep the position on the form, skipping the perforation

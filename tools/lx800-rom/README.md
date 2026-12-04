@@ -7,6 +7,11 @@ SHA-1 9618c940dd10d5b43cd1edd5763b90e6447de667). The ROM is Epson's; it
 is kept uncommitted in `docs/local/epson-lx800/`, and using its characters
 was Rob's decision for this ROM (2026-10-26).
 
+`lx800-map.txt` maps the program: its command tables and the routines traced
+so far. `uv run python tools/rom-map/disassemble.py
+tools/lx800-rom/lx800-map.txt` writes the annotated disassembly beside the
+ROM. What it shows of the printer's behaviour is in `docs/epson-lx800.md`.
+
 ## What the ROM holds
 
 This dump is a Cyrillic variant of the firmware: its second NLQ typeface is

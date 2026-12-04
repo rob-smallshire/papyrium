@@ -454,6 +454,79 @@ adds a line feed to each CR (fixed low by 2-4). SLCT IN decides whether
 DC1/DC3 are obeyed (see J1). ERROR goes low on paper end, off line or a
 fault; PE high on paper out.
 
+## What the firmware shows
+
+Read from the program ROM (`tools/lx800-rom/`, whose map names the routines
+at the addresses given), and followed by
+`papyrium.model.epson_lx800.interpreter` where it differs from the manual.
+The dump is of a Cyrillic LX-800; nothing here touches its Cyrillic, but a
+Western one could differ. Positions are kept in 1/1440 inch.
+
+**Commands and arguments**
+
+- `ESC` and a control code does what the code does alone ($10B0).
+- `ESC $` and `ESC \` read two bytes and do nothing ($11B6). `ESC` SP, `I`,
+  `i`, `j`, `p`, `r` and `w` read one ($11B7). `ESC ;`, `=`, `>`, `V` and `X`
+  read none, and any command not in the tables is dropped, its arguments
+  printing as text.
+- An on/off argument is 0, 1 or the digits, bit 7 ignored; with any other
+  value the command is dropped ($102D). `ESC t` takes digits too.
+- `ESC m n`, not in the manual, sets the same flags as `ESC t` for n = 0 and
+  1 ($13D1); 2 and 3 set another, probably the Cyrillic tables'. Not modelled.
+
+**Lines**
+
+- The line is 8 inches, so 137 condensed characters; it is 132 only when the
+  printer is switched on in condensed, until a margin is set ($012C).
+- SO ends at LF, VT, FF, DC4, `ESC !` or `ESC W 0`. CR ends it only where CR
+  also feeds a line ($133A), though the manual says CR does.
+- Every feed skips the perforation, `ESC J`'s included ($27C0).
+- CAN empties the buffer and returns to the left margin ($1489).
+- `ESC @` drops the text in the buffer and keeps the download characters.
+- NLQ prints in elite. Draft elite prints emphasized ($1293).
+
+**Tabs and margins**
+
+- `ESC l` restores the default stops; `ESC Q` leaves the stops alone. Both
+  need 1/5 inch between the margins, and return the head to the left one.
+- The default stops are every eight columns of the pitch at the time of HT.
+- HT and VT share the flag that says whether they use a list of stops
+  (`ESC D`, `ESC B`, `ESC b`, `ESC /`) or regular ones (`ESC e`), so setting
+  one kind for either switches both ($074A, $07B3).
+- `ESC e 0 s` needs 288 to 3060 units, which gives the manual's limits of 21,
+  25 and 36 columns. `ESC e 1 s` needs less than the form.
+- VT with stops set and none left feeds a form; with the channel's stops
+  cleared it acts as CR; with none ever set, as LF.
+- `ESC f 0 s` moves, printing no spaces; past the right margin it is LF.
+- BS straight after a bit image returns to the image's start ($12E4).
+
+**Justification**
+
+- `ESC a` feeds a line before taking effect ($13FA), and works in draft too.
+- Centring and right alignment count the spaces at the end of the line.
+- Full justification spreads a line that filled up, or one that ended when
+  at least three quarters full ($1793). It turns off HT, BS, DEL, CAN and
+  `ESC f 0`.
+
+**Character tables**
+
+- `ESC 6` and `ESC 7` govern codes 128-159 and 255 in both tables. Switch 1-3
+  turns on the graphics table and `ESC 6` together ($0182); `ESC t 1` alone
+  leaves the codes as controls.
+
+**User-defined characters**
+
+- `ESC %` takes one argument, and affects only codes 58-63 ($0337). Codes
+  not defined print blank. Draft and NLQ have separate characters.
+- `ESC &` reads the data of a range outside 58-63 and ignores it ($1586).
+- Of the three NLQ attributes only the second, the width, is used; three
+  bytes follow for each of its columns ($15F4).
+
+**Bit images**
+
+- The count's high byte has seven bits. An image with no room for one column
+  starts the next line ($0EFC); otherwise what does not fit is lost.
+
 ## Compared with the FX-80
 
 - **Quality**: NLQ in two typefaces (`ESC x`, `ESC k`, panel, switch 1-5),
@@ -604,44 +677,14 @@ New work:
 ## Open questions
 
 - **NLQ geometry.** The TM says the second NLQ pass is 1/216 inch lower
-  (TM 2-35) and calls the matrix 11 x 18 (TM 1-6). The download grid is
-  12 columns by 18 rows with overlapping circles, which on a pica cell
-  suggests 1/120 inch columns and, at 18 rows over nine pins, 1/144 inch
-  rows, not 1/216. Which is right, and how do the 18 rows map onto the
-  two passes?
-- **NLQ download attributes**: are 0, 12, 0 really left space, width and
-  right space? What do other values do?
-- **`ESC %`**: one parameter byte (A-29) or two (the examples)?
-- **`ESC &`** outside 58-63: ignored, or are the bytes still consumed?
-  What do RAM codes print without `ESC : 0 0 0`?
-- **`ESC 6`/`ESC 7` in the graphics table**: the B-4 headings imply the
-  accented letters print by default, A-28 that controls are the default.
+  (TM 2-35) and calls the matrix 11 x 18 (TM 1-6); the download grid, with
+  its overlapping circles, suggests 1/144 inch rows.
 - **Code 255 under `ESC 6`** prints a glyph like an italic O or zero with
   a slash; which?
 - **Switch 1-4**: the User's Manual says on disables paper-out detection
   (D-3), the TM that on enables it (TM 1-12).
-- **Input buffer**: 3K (TM 1-1, 2-18) or 8K (E-1)?
 - **SLCT IN**: the TM says J1 is open at the factory, leaving SLCT IN to
   the cable; F-4 says the level is factory set low. So is DC3 obeyed on
   an ordinary cable?
 - **Super/subscript height**: two-thirds (A-24) or 1.6 of 3.1 mm (TM
   1-7)? Are they double-struck as on the FX-80?
-- **Elite with emphasized** in draft: SelecType allows it, the speed
-  table omits it, and the FX-80 masks emphasized under elite.
-- **Margins**: the ranges for `ESC l` and `ESC Q` and the power-on
-  margins are not given.
-- **`ESC e 0`** limits of 21, 25 and 36 columns look odd; are they right?
-- **`ESC f 0 s`**: are the spaces printed (and underlined) or is it a
-  plain move?
-- **`ESC a`** in draft: ignored, or does it act? How do tabs, BS and
-  mixed pitches behave on a justified line?
-- **SO**: is it ended by LF, VT and FF as well as CR?
-- **`ESC @`** and user-defined characters: kept or erased?
-- **Codes 0-31** that are not controls: swallowed, or printed as spaces?
-  Is EM (25) a control on its own or only after ESC?
-- **`ESC ^`**: the bit layout of the second byte is not given.
-- **`ESC k`** sent in draft: is the typeface stored for the next `ESC x 1`?
-- **Factory switch settings** differ by market in the TM (TM 1-13) and
-  not in the User's Manual (D-3).
-- **The draft and NLQ glyphs** themselves: only the self-test and sample
-  printouts in the manual show them.

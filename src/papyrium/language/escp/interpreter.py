@@ -456,8 +456,9 @@ class EscpInterpreter(Interpreter):
     def _print_location(self, location: int) -> None:
         italic = self._is_italic(location)
         source = self._glyph_source(location)
-        if source[0] == "ram" and self._ram[location].nlq:
-            self._nlq_character(location, self._ram[location].glyph, italic, self._nlq_columns())
+        if source[0] == "ram" and self._user_character(location).nlq:
+            glyph = self._user_character(location).glyph
+            self._nlq_character(location, glyph, italic, self._nlq_columns())
             return
         if self._height_scale > 1:
             enlarged = self._enlarged_glyph(location)
@@ -591,10 +592,14 @@ class EscpInterpreter(Interpreter):
             return ("ram", location)
         return _BLANK
 
+    def _user_character(self, location: int) -> UserCharacter:
+        """The download character that prints for *location*."""
+        return self._ram[location]
+
     def _glyph(self, location: int) -> Glyph:
         source = self._glyph_source(location)
         if source[0] == "ram":
-            return self._ram[location].glyph
+            return self._user_character(location).glyph
         if source == _BLANK:
             return Glyph(frozenset())
         character = self._rom_character(location)
@@ -681,7 +686,7 @@ class EscpInterpreter(Interpreter):
             glyph = self._glyph(location)
             if glyph_source[0] == "ram":
                 # The attribute byte gives the columns to print.
-                user_character = self._ram[location]
+                user_character = self._user_character(location)
                 columns, offset = self._generator.user_proportional_cell(
                     user_character.first_column, user_character.last_column
                 )
@@ -934,9 +939,12 @@ class EscpInterpreter(Interpreter):
                 if index in gaps:
                     shift += share + (1 if gaps.index(index) < extra else 0)
         else:
-            shift = spare // 2 if mode == 1 else spare
-            for entry in entries:
-                _shift(entry, shift)
+            self._shift_line(spare // 2 if mode == 1 else spare)
+
+    def _shift_line(self, distance: int) -> None:
+        """Move the buffered line *distance* to the right."""
+        for entry in self._line:
+            _shift(entry, distance)
 
     def _cancel(self) -> None:
         """Discard the text in the buffer, returning the head to where it began."""

@@ -20,7 +20,8 @@ papyrium`). `papyrium serve` runs a printer until you stop it with
 Ctrl-C, printing each job into a numbered directory under
 `papyrium-jobs`: the bytes received (`capture.prn`), a record (`job.json`)
 and the pages as PNG and PDF. A job ends when no bytes have arrived for
-five seconds (`--idle-timeout`).
+five seconds (`--idle-timeout`). To keep a printer running in the
+background, see [running-as-a-service.md](running-as-a-service.md).
 
 Choose the printer with `--model`; `papyrium list-models` lists them, and
 `papyrium describe-model NAME` describes a model and its options, which

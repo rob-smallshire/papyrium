@@ -205,6 +205,9 @@ running printer, from any machine; `papyrium print FILE` prints it as a
 job without one. `papyrium serve` listens only on this machine unless
 given `-T host=` (every interface) or `--advertise`.
 
+`papyrium serve` runs until you stop it. To leave a printer running in the
+background, [run it as a service](docs/guides/running-as-a-service.md).
+
 ## Printing from your computer
 
 Papyrium can announce itself on the local network, as network printers
@@ -219,8 +222,9 @@ in macOS's Printers & Scanners settings, under its name: here "Desk
 M-1109", or by default the model's name with "(Papyrium)". It is a
 printer of the 1980s, so a document must reach it in the printer's own
 language, not PostScript or PCL. CUPS, in macOS and Linux, has a driver
-for Epson 9-pin printers, but it needs a later printer than the FX-80:
-serve the Star LC-10 for it, and add the printer with
+for Epson 9-pin printers, but it needs a later printer than the FX-80 or
+the LX-800, on which its pages come out garbled: serve the Star LC-10 for
+it, and add the printer with
 
 ```sh
 uv run papyrium serve --model star-lc10 -M stationery=sheet
