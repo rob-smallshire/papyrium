@@ -2,7 +2,9 @@
 
 Written by hand so it needs nothing but Python: a one-inch grid with a
 ruler, a border half an inch inside the sheet, diagonals, Helvetica text
-from 6 to 48 points, and grey squares from 10% to 90%.
+from 6 to 48 points, and grey squares from 10% to 90%. Without its greys
+(the grid and the squares) the page is black on white, for comparing a
+driver's output with a raster made by other means, whose halftones differ.
 """
 
 from __future__ import annotations
@@ -10,14 +12,15 @@ from __future__ import annotations
 WIDTH, HEIGHT = 612, 792  # US Letter, in points
 
 
-def _content() -> str:
+def _content(greys: bool) -> str:
     ops = ["0.25 w"]
-    # The one-inch grid, light grey.
-    ops.append("0.8 G")
-    for x in range(0, WIDTH + 1, 72):
-        ops.append(f"{x} 0 m {x} {HEIGHT} l S")
-    for y in range(0, HEIGHT + 1, 72):
-        ops.append(f"0 {y} m {WIDTH} {y} l S")
+    if greys:
+        # The one-inch grid, light grey.
+        ops.append("0.8 G")
+        for x in range(0, WIDTH + 1, 72):
+            ops.append(f"{x} 0 m {x} {HEIGHT} l S")
+        for y in range(0, HEIGHT + 1, 72):
+            ops.append(f"0 {y} m {WIDTH} {y} l S")
     # The border, half an inch in, and its diagonals.
     ops.append("0 G 1 w")
     ops.append(f"36 36 {WIDTH - 72} {HEIGHT - 72} re S")
@@ -33,19 +36,20 @@ def _content() -> str:
     for size in (48, 36, 24, 18, 14, 12, 10, 8, 6):
         ops.append(f"BT /F1 {size} Tf 54 {y} Td (Papyrium {size} pt: The quick brown fox) Tj ET")
         y -= size * 1.4
-    # Grey squares, 10% to 90%.
-    for step in range(9):
-        grey = 1 - (step + 1) / 10
-        x = 54 + step * 54
-        ops.append(f"{grey:.1f} g {x} 108 45 45 re f")
-    ops.append("0 g")
-    ops.append("BT /F1 10 Tf 54 90 Td (10%  20%  30%  40%  50%  60%  70%  80%  90% grey) Tj ET")
+    if greys:
+        # Grey squares, 10% to 90%.
+        for step in range(9):
+            grey = 1 - (step + 1) / 10
+            x = 54 + step * 54
+            ops.append(f"{grey:.1f} g {x} 108 45 45 re f")
+        ops.append("0 g")
+        ops.append("BT /F1 10 Tf 54 90 Td (10%  20%  30%  40%  50%  60%  70%  80%  90% grey) Tj ET")
     return "\n".join(ops)
 
 
-def test_page_pdf() -> bytes:
-    """The test page as the bytes of a PDF file."""
-    content = _content().encode("latin-1")
+def test_page_pdf(*, greys: bool = True) -> bytes:
+    """The test page as the bytes of a PDF file, with or without its greys."""
+    content = _content(greys).encode("latin-1")
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",

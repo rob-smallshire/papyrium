@@ -58,3 +58,17 @@ printer notes beside this file.
 ## Emulators
 
 `docs/emulators/` describes how BBC Micro emulators deliver printer output.
+
+## Computer-side drivers
+
+What real computers send to these printers, run by `tools/print-drivers/`
+to measure the models against it.
+
+- **CUPS**, <https://github.com/OpenPrinting/cups> (Apache-2.0): the sample
+  drivers in `ppdc/sample.drv`, among them the Epson and Oki 9-pin and
+  24-pin series, all printed by `filter/rastertoepson.c`. macOS and most
+  Linux systems include them.
+- **Ghostscript**'s printer devices, among them `epson`, `eps9mid` and
+  `eps9high` for 9-pin Epsons, `ibmpro` for the IBM Proprinter and
+  `okiibm` for an Oki in IBM mode. AGPL: run only as a separate program,
+  its source not read.

@@ -231,8 +231,9 @@ uv run papyrium serve --model star-lc10 -M stationery=sheet
 sudo lpadmin -p LC10 -D "Star LC-10" -E -v socket://localhost:9100 -m drv:///sample.drv/epson9.ppd
 ```
 
-[`tools/cups-print/`](https://github.com/rob-smallshire/papyrium/blob/master/tools/cups-print/README.md)
-prints a test page through such a driver, and says what the driver sends.
+[`tools/print-drivers/`](https://github.com/rob-smallshire/papyrium/blob/master/tools/print-drivers/README.md)
+prints a test page through such a driver, says what the driver sends, and
+measures how faithfully each printer model prints it.
 
 A printer sold under several names can be served under any of them:
 `brother-m1109` is the Centronics GLP II with Brother's badge, and names
