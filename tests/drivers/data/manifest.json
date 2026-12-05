@@ -1,0 +1,62 @@
+{
+  "made_by": {
+    "cups": "2.3.4",
+    "ghostscript": "10.06.0"
+  },
+  "drivers": {
+    "cups-epson9-60x72dpi-Letter": {
+      "driver": "cups:epson9:60x72dpi:Letter",
+      "capture": "cups-epson9-60x72dpi-Letter.prn.gz",
+      "raster": "cups-epson9-60x72dpi-Letter.ras.gz",
+      "resolution": [
+        60,
+        72
+      ]
+    },
+    "cups-epson9-120x72dpi-Letter": {
+      "driver": "cups:epson9:120x72dpi:Letter",
+      "capture": "cups-epson9-120x72dpi-Letter.prn.gz",
+      "raster": "cups-epson9-120x72dpi-Letter.ras.gz",
+      "resolution": [
+        120,
+        72
+      ]
+    },
+    "cups-epson9-240x72dpi-Letter": {
+      "driver": "cups:epson9:240x72dpi:Letter",
+      "capture": "cups-epson9-240x72dpi-Letter.prn.gz",
+      "raster": "cups-epson9-240x72dpi-Letter.ras.gz",
+      "resolution": [
+        240,
+        72
+      ]
+    },
+    "gs-eps9high-240x216-letter": {
+      "driver": "gs:eps9high:240x216:letter",
+      "capture": "gs-eps9high-240x216-letter.prn.gz",
+      "raster": "gs-eps9high-240x216-letter.pbm.gz",
+      "resolution": [
+        240,
+        216
+      ]
+    },
+    "gs-ibmpro-120x72-letter": {
+      "driver": "gs:ibmpro:120x72:letter",
+      "capture": "gs-ibmpro-120x72-letter.prn.gz",
+      "raster": "gs-ibmpro-120x72-letter.pbm.gz",
+      "resolution": [
+        120,
+        72
+      ]
+    },
+    "gs-ibmpro-240x72-letter": {
+      "driver": "gs:ibmpro:240x72:letter",
+      "capture": "gs-ibmpro-240x72-letter.prn.gz",
+      "raster": "gs-ibmpro-240x72-letter.pbm.gz",
+      "resolution": [
+        240,
+        72
+      ]
+    }
+  }
+}

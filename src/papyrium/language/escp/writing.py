@@ -41,3 +41,39 @@ def picture(
         graphics = ESC + (command if command is not None else b"*" + bytes([mode]))
         out += graphics + bytes([width % 256, width // 256]) + columns + CR_LF
     return bytes(out + ESC + b"2")
+
+
+#: Bit-image columns in 1/60 inch, for the ESC * densities whose columns fit it.
+_COLUMNS_PER_SIXTIETH = {0: 1, 1: 2, 2: 2, 3: 4}
+
+
+def absolute_moves_as_blank_columns(capture: bytes) -> bytes:
+    """*capture* with each ESC $ that places a bit image made a CR and blank columns.
+
+    A driver such as CUPS's ``rastertoepson`` places a bit image with
+    ``ESC $`` n, n/60 inch from the left margin, followed at once by
+    ``ESC *``. The same image started at the margin after a CR, with n/60
+    inch of empty columns in front, prints the same dots without ``ESC $``,
+    so a printer that lacks the command can be measured on everything else
+    such a driver sends. Other bytes are left as they are.
+    """
+    out, i = bytearray(), 0
+    while i < len(capture):
+        mode = capture[i + 6] if i + 6 < len(capture) else None
+        if (
+            capture[i : i + 2] == ESC + b"$"
+            and capture[i + 4 : i + 6] == ESC + b"*"
+            and mode in _COLUMNS_PER_SIXTIETH
+            and i + 9 <= len(capture)
+        ):
+            sixtieths = capture[i + 2] | capture[i + 3] << 8
+            count = capture[i + 7] | capture[i + 8] << 8
+            blank = sixtieths * _COLUMNS_PER_SIXTIETH[mode]
+            total = count + blank
+            out += b"\r" + ESC + b"*" + bytes([mode, total % 256, total // 256]) + bytes(blank)
+            out += capture[i + 9 : i + 9 + count]
+            i += 9 + count
+        else:
+            out.append(capture[i])
+            i += 1
+    return bytes(out)

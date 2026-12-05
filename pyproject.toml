@@ -196,6 +196,7 @@ testpaths = [
     "tests/model/panasonic_kx_p1080",
     "tests/output/pdf",
     "tests/advertiser/mdns",
+    "tests/drivers",
 ]
 
 [tool.ruff]

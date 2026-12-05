@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from raster import RasterPage, read_cups_raster, read_pbm
+from papyrium.core.fidelity import RasterPage, read_cups_raster, read_pbm
 
 
 class DriverError(Exception):
@@ -30,10 +30,22 @@ class DriverError(Exception):
 
 @dataclass(frozen=True)
 class DriverOutput:
-    """What a driver made of a PDF: the raster it meant and the bytes it sent."""
+    """What a driver made of a PDF: the bytes it sent and the raster it meant.
 
-    raster: list[RasterPage]
+    *raster_data* is the raster as the driver or Ghostscript wrote it, CUPS
+    raster (``ras``) or binary PBM (``pbm``), at *resolution* in dots per inch.
+    """
+
     capture: bytes
+    raster_data: bytes
+    raster_format: str
+    resolution: tuple[int, int]
+
+    @property
+    def raster(self) -> list[RasterPage]:
+        if self.raster_format == "ras":
+            return read_cups_raster(self.raster_data)
+        return read_pbm(self.raster_data, *self.resolution)
 
 
 def _run(command: list[str], **kwargs) -> bytes:
@@ -121,7 +133,10 @@ class CupsDriver:
             ],
             env={**os.environ, "PPD": str(ppd_filepath)},
         )
-        return DriverOutput(read_cups_raster(raster), capture)
+        x_resolution, y_resolution = (
+            int(n) for n in self.resolution.removesuffix("dpi").split("x")
+        )
+        return DriverOutput(capture, raster, "ras", (x_resolution, y_resolution))
 
 
 @dataclass(frozen=True)
@@ -159,7 +174,7 @@ class GhostscriptDriver:
         ]
         capture = _run([*common, f"-sDEVICE={self.device}", str(pdf_filepath)])
         raster = _run([*common, "-sDEVICE=pbmraw", str(pdf_filepath)])
-        return DriverOutput(read_pbm(raster, x_resolution, y_resolution), capture)
+        return DriverOutput(capture, raster, "pbm", (x_resolution, y_resolution))
 
 
 def parse_driver(text: str):

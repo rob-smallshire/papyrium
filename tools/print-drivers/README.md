@@ -13,9 +13,12 @@ each model prints what they send.
   filter, such as CUPS's own `rastertoepson`), or a **Ghostscript printer
   device** (such as `epson` or `ibmpro`).
 - `fidelity.py` prints each driver's bytes with each model and compares the
-  dots with the raster at the raster's resolution. A model that obeys
-  every command strikes one dot for each black pixel and no others: a
-  fidelity of 1.
+  dots with the raster at the raster's resolution, with
+  `papyrium.core.fidelity`. A model that obeys every command strikes one
+  dot for each black pixel and no others: a fidelity of 1.
+- `pin_regression_data.py` pins some drivers' output in
+  `tests/drivers/data/`, where `tests/drivers/` holds the models to it
+  without needing the drivers, CUPS's bug of the lost last band allowed.
 - `print_through_cups.py` prints the test page through one CUPS driver
   with one model, to look at the pages.
 
@@ -88,12 +91,14 @@ band begins with blank space and is placed by `ESC $`.
 
 Two bugs in the filter, which would show on any printer:
 
-- **The last band of a page is lost when it is not full.** A band is copied
-  out only when its eighth row arrives, and `EndPage` prints only copied
+- **The last band of a page is lost when it is not full**
+  ([OpenPrinting/cups#1843](https://github.com/OpenPrinting/cups/issues/1843)).
+  A band is copied out only when its eighth row arrives, and `EndPage` prints only copied
   bands. A Letter page at 72 dpi is 94½ bands, so its last four rows never
   print: the 14-17 dots every model misses below.
-- **The Oki 9-pin driver is the Epson one.** The filter sends `ESC { A`
-  (Oki's select-Epson-emulation) only if the PPD's nickname contains
+- **The Oki 9-pin driver is the Epson one**
+  ([OpenPrinting/cups#1844](https://github.com/OpenPrinting/cups/issues/1844)).
+  The filter sends `ESC { A` (Oki's select-Epson-emulation) only if the PPD's nickname contains
   "OKIDATA"; `okidata9.ppd`'s is "Oki 9-Pin Series", so its bytes are
   byte for byte the Epson driver's.
 
@@ -104,15 +109,17 @@ Fidelity, Letter, on sheets:
 | Model | 60 dpi | 120 dpi | 240 dpi | Without `ESC $` | Why |
 |---|---|---|---|---|---|
 | Star LC-10, LC-10 Colour | 1.000 | 1.000 | 1.000 | 1.000 | Has `ESC $` (manual, firmware) |
-| Epson FX-80 | 0.76 | 0.29 | 0.40 | 1.000 | No `ESC $` (manual); its arguments print |
-| Epson LX-800 | 0.76 | 0.29 | 0.40 | 1.000 | Firmware reads `ESC $` and its two bytes and does nothing ($11B6) |
-| Panasonic KX-P1080, KX-P1080U | 0.76 | 0.29 | 0.40 | 1.000 | Firmware's escape table sends `ESC $` to `esc_unknown` ($3B7B), which drops the ESC alone; its arguments print |
-| Centronics GLP II, M-1109, VP2100, PRN-M09 | 0.76 | 0.29 | 0.40 | 1.000 | No `ESC $` (manual: an unknown letter is dropped with the ESC, p. 24) |
+| Epson FX-80 | 0.76 | 0.25 | 0.29 | 1.000 | No `ESC $` (manual); its arguments print |
+| Epson LX-800 | 0.76 | 0.25 | 0.29 | 1.000 | Firmware reads `ESC $` and its two bytes and does nothing ($11B6) |
+| Panasonic KX-P1080, KX-P1080U | 0.76 | 0.25 | 0.29 | 1.000 | Firmware's escape table sends `ESC $` to `esc_unknown` ($3B7B), which drops the ESC alone; its arguments print |
+| Centronics GLP II, M-1109, VP2100, PRN-M09 | 0.76 | 0.25 | 0.29 | 1.000 | No `ESC $` (manual: an unknown letter is dropped with the ESC, p. 24) |
 | Centronics GLP, M-1009, Schneider NLQ401 | < 0.1 | < 0.1 | < 0.1 | < 0.1 | Firmware has no `ESC *` (its escapes run `-` to `Z`), keeps seven bits of each byte and prints images on seven pins |
 | IBM Proprinter II | < 0.1 | < 0.1 | < 0.1 | < 0.1 | Not an Epson printer |
 | Commodore MPS-803 | < 0.1 | < 0.1 | < 0.1 | < 0.1 | Not an Epson printer |
 
-Without `ESC $`, every ESC/P model prints the driver's pages exactly, short
+A garbled page's score depends on how its dots happen to line up, so
+only its being far from 1 means anything. Without `ESC $`, every ESC/P
+model prints the driver's pages exactly, short
 only of the filter's lost band: every other command it sends is right. Of
 these printers only the LC-10 can print this driver's pages; a real LX-800
 garbles them as Papyrium's does. Serve the LC-10 for it:

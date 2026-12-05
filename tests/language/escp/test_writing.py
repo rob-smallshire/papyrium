@@ -2,7 +2,7 @@
 
 from helpers import LEFT, dots
 
-from papyrium.language.escp.writing import line, picture
+from papyrium.language.escp.writing import ESC, absolute_moves_as_blank_columns, line, picture
 
 
 def test_a_line_is_text_and_bytes_then_cr_lf():
@@ -19,3 +19,16 @@ def test_a_picture_prints_its_inked_dots_in_bands_that_meet():
 def test_the_bands_join_without_a_gap():
     printed = dots(picture(1, 16, lambda x, y: True, mode=0))
     assert sorted(y for _, y in printed) == [row * 60 for row in range(16)]
+
+
+def test_absolute_moves_become_blank_columns_after_a_carriage_return():
+    # ESC $ 3 0 (3/60 inch), then ESC * 1 (120 dpi) with two columns.
+    capture = b"A" + ESC + b"$\x03\x00" + ESC + b"*\x01\x02\x00\x81\x42" + b"\n"
+    assert absolute_moves_as_blank_columns(capture) == (
+        b"A\r" + ESC + b"*\x01\x08\x00" + bytes(6) + b"\x81\x42" + b"\n"
+    )
+
+
+def test_absolute_moves_not_before_a_bit_image_are_left_alone():
+    capture = ESC + b"$\x03\x00X" + ESC + b"*\x09\x01\x00\xff"
+    assert absolute_moves_as_blank_columns(capture) == capture
