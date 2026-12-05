@@ -478,6 +478,10 @@ Western one could differ. Positions are kept in 1/1440 inch.
 
 - The line is 8 inches, so 137 condensed characters; it is 132 only when the
   printer is switched on in condensed, until a margin is set ($012C).
+- CR and LF both end the line through `end_line` ($1399), which leaves the
+  head at the left margin: LF returns the carriage as well as feeding, as the
+  manual's "print and feed" implies, and CR feeds as well only with auto line
+  feed (VV:03 bit 7; $1334, $133A).
 - SO ends at LF, VT, FF, DC4, `ESC !` or `ESC W 0`. CR ends it only where CR
   also feeds a line ($133A), though the manual says CR does.
 - Every feed skips the perforation, `ESC J`'s included ($27C0).

@@ -49,6 +49,7 @@ from pathlib import Path
 
 REPO_DIRPATH = Path(__file__).resolve().parents[2]
 _OPERAND = re.compile(r"\$([0-9a-fA-F]{2,4})\b")
+_CALT = re.compile(r"CALT\s+\(\$([0-9a-fA-F]{4})\)")
 _WORKING_REGISTER = re.compile(r"VV:([0-9a-fA-F]{2})\b")
 
 
@@ -225,10 +226,30 @@ def data_lines(rom: bytes, segment: Segment, region: Region, rom_map: RomMap) ->
     return lines
 
 
-def annotate(line: str, rom_map: RomMap) -> str:
-    """*line* with the names of the addresses it refers to."""
+def _word_at(rom: bytes, rom_map: RomMap, address: int) -> int | None:
+    """The two bytes at CPU *address*, low byte first, or None outside the ROM."""
+    for segment in rom_map.segments:
+        if segment.address <= address and address + 1 < segment.end:
+            offset = segment.offset + address - segment.address
+            return rom[offset] | rom[offset + 1] << 8
+    return None
+
+
+def annotate(line: str, rom_map: RomMap, rom: bytes = b"") -> str:
+    """*line* with the names of the addresses it refers to.
+
+    A uPD7810's CALT calls through a table entry; the routine it reaches
+    is named too, or given by address where it has no name yet.
+    """
     referred = []
     instruction = line.split("  ", 1)[-1]
+    calt = _CALT.search(instruction)
+    if calt and rom:
+        target = _word_at(rom, rom_map, int(calt.group(1), 16))
+        if target is not None:
+            name = rom_map.name_for(target)
+            referred.append(f"-> {name.name}" if name else f"-> ${target:04x}")
+            instruction = instruction[: calt.start()] + instruction[calt.end() :]
     addresses = [int(match, 16) for match in _OPERAND.findall(instruction)]
     if rom_map.vpage is not None:
         # A uPD7810 writes addresses with four digits; two are an immediate.
@@ -265,7 +286,7 @@ def listing(rom_map: RomMap, unidasm_filepath: Path) -> list[str]:
                     line_address = int(line.split(":", 1)[0], 16)
                     if line_address in rom_map.names:
                         out.extend(heading(rom_map.names[line_address]))
-                    out.append(annotate(line, rom_map))
+                    out.append(annotate(line, rom_map, rom))
             if region.kind == "end":
                 break
             out.extend(heading(rom_map.names[region.first]))

@@ -30,6 +30,7 @@ $12E4  code  backspace          BS
 $1334  code  line_feed          LF
 $133A  code  carriage_return    CR
 $1340  code  form_feed          FF
+$1399  code  end_line           End the line, leaving the head at the left margin: CR and LF both begin here (CALT $00B0), and CR without auto line feed does nothing more
 $13A9  code  form_length        ESC C
 $13FA  code  justification      ESC a, after a line feed
 $1448  code  right_margin       ESC Q
@@ -40,4 +41,7 @@ $15F4  code  define_nlq         Store one NLQ download character
 $1768  code  justify            Place or spread the line as ESC a asked
 $1793  code  justify_fully      Spread the line's spaces
 $1AAF  code  read_byte          Wait for the next byte received
+$2679  code  feed_line          Feed one line at the current spacing: for LF, and for CR with auto line feed
 $27C0  code  feed_position      Keep the position on the form, skipping the perforation
+
+$9803  ram  modes              Bit 7: CR feeds a line too (auto line feed)
