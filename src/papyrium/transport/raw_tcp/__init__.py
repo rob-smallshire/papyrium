@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import socket
 from collections.abc import AsyncIterator
 
 from papyrium.core.channel import ChunkChannel
@@ -22,6 +23,16 @@ DEFAULT_PORT = 9100
 
 _READ_SIZE = 4096
 
+#: How long a connection may be silent before the kernel checks that the
+#: sender is still there, how often it then asks, and how many unanswered
+#: checks drop the connection. A sender that vanishes without closing, its
+#: power or network lost, would otherwise hold the printer's one input for
+#: good; this frees it within half a minute. A sender that is there but
+#: quiet answers the checks and keeps its turn.
+KEEPALIVE_IDLE_SECONDS = 15
+KEEPALIVE_INTERVAL_SECONDS = 5
+KEEPALIVE_PROBES = 3
+
 
 class RawTcpTransport(Transport):
     """Raw TCP printing, by default on port 9100.
@@ -32,7 +43,9 @@ class RawTcpTransport(Transport):
     bytes from successive connections continue it.
 
     One connection is read at a time, as a real printer has one input;
-    a later connection waits until the earlier one ends.
+    a later connection waits until the earlier one ends. A connection whose
+    sender has vanished without closing is dropped once it stops answering
+    TCP keepalive checks, within half a minute of falling silent.
 
     Options: ``host`` (default ``localhost``; empty for every interface),
     ``port`` (default 9100; 0 picks a free port).
@@ -98,6 +111,7 @@ class RawTcpTransport(Transport):
         handler = asyncio.current_task()
         self._handlers.add(handler)
         peer = writer.get_extra_info("peername")
+        _keep_alive(writer.get_extra_info("socket"))
         try:
             async with self._turn:
                 logger.info("connection from %s", peer)
@@ -105,7 +119,9 @@ class RawTcpTransport(Transport):
         finally:
             self._handlers.discard(handler)
             writer.close()
-            with contextlib.suppress(ConnectionError):
+            # A failed connection's close gives back the error it failed with,
+            # already logged by _pump.
+            with contextlib.suppress(OSError):
                 await writer.wait_closed()
             logger.info("connection from %s ended", peer)
 
@@ -113,8 +129,33 @@ class RawTcpTransport(Transport):
         try:
             while chunk := await reader.read(_READ_SIZE):
                 await self._channel.send(chunk)
-        except ConnectionError as error:
+        except OSError as error:
+            # ConnectionError, or TimeoutError when keepalive checks go
+            # unanswered.
             logger.warning("connection from %s failed: %s", peer, error)
+
+
+def _keep_alive(sock: socket.socket) -> None:
+    """Have the kernel check that the sender on *sock* is still there when it falls silent.
+
+    The timing is set where the platform allows (Linux, macOS, Windows 10);
+    elsewhere its own defaults apply, often two hours.
+    """
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    # macOS calls the idle time TCP_KEEPALIVE.
+    idle_option = getattr(socket, "TCP_KEEPIDLE", None) or getattr(socket, "TCP_KEEPALIVE", None)
+    for option_name, option, value in (
+        ("idle time", idle_option, KEEPALIVE_IDLE_SECONDS),
+        ("interval", getattr(socket, "TCP_KEEPINTVL", None), KEEPALIVE_INTERVAL_SECONDS),
+        ("probe count", getattr(socket, "TCP_KEEPCNT", None), KEEPALIVE_PROBES),
+    ):
+        if option is None:
+            logger.debug("keepalive %s cannot be set here; the system's applies", option_name)
+            continue
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, option, value)
+        except OSError as error:
+            logger.debug("keepalive %s not set (%s); the system's applies", option_name, error)
 
 
 def _listening_place(host: str, port: int) -> str:

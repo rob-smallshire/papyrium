@@ -102,3 +102,77 @@ def test_describes_listening_on_every_interface():
 
     assert _listening_place("", 9100) == "every interface, port 9100"
     assert _listening_place("127.0.0.1", 9100) == "127.0.0.1:9100"
+
+
+# --- A sender that vanishes without closing ---
+
+
+def test_keep_alive_has_the_kernel_check_an_idle_connection():
+    import socket
+
+    from papyrium.transport import raw_tcp
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        raw_tcp._keep_alive(sock)
+        assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE) != 0
+        idle_option = getattr(socket, "TCP_KEEPIDLE", None) or getattr(
+            socket, "TCP_KEEPALIVE", None
+        )
+        timing = [
+            (idle_option, raw_tcp.KEEPALIVE_IDLE_SECONDS),
+            (getattr(socket, "TCP_KEEPINTVL", None), raw_tcp.KEEPALIVE_INTERVAL_SECONDS),
+            (getattr(socket, "TCP_KEEPCNT", None), raw_tcp.KEEPALIVE_PROBES),
+        ]
+        for option, value in timing:
+            if option is not None:
+                assert sock.getsockopt(socket.IPPROTO_TCP, option) == value
+
+
+async def test_every_connection_is_kept_alive(monkeypatch):
+    from papyrium.transport import raw_tcp
+
+    kept_alive = []
+    monkeypatch.setattr(raw_tcp, "_keep_alive", kept_alive.append)
+    async with _make_transport() as transport:
+        connection = await _connect(transport)
+        await connection.send(b"X")
+        assert await receive(transport, 1) == b"X"
+        await connection.disconnect()
+    assert len(kept_alive) == 1
+
+
+async def test_a_connection_dropped_for_silence_passes_the_turn_on(caplog):
+    # A keepalive that goes unanswered fails the read with ETIMEDOUT.
+    class _VanishedSender:
+        async def read(self, size):
+            raise TimeoutError(60, "Operation timed out")
+
+    transport = _make_transport()
+    await transport._pump(_VanishedSender(), ("192.0.2.1", 4000))
+    assert "connection from ('192.0.2.1', 4000) failed" in caplog.text
+
+
+async def test_closing_a_connection_dropped_for_silence_raises_nothing():
+    import socket
+
+    class _VanishedSender:
+        async def read(self, size):
+            raise TimeoutError(60, "Operation timed out")
+
+    class _Writer:
+        def __init__(self, sock):
+            self._sock = sock
+
+        def get_extra_info(self, name):
+            return {"peername": ("192.0.2.1", 4000), "socket": self._sock}[name]
+
+        def close(self):
+            pass
+
+        async def wait_closed(self):
+            # A closed transport gives back the error it failed with.
+            raise TimeoutError(60, "Operation timed out")
+
+    transport = _make_transport()
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        await transport._handle(_VanishedSender(), _Writer(sock))

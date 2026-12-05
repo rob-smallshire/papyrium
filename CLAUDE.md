@@ -121,7 +121,9 @@ modules. Entry-point groups are `papyrium.transport`,
 `papyrium.output` and `papyrium.advertiser`. Positions on the page are whole units of 1/4320 inch
 (`papyrium.core.page`). Golden captures and images for the FX-80 are in
 `tests/model/epson_fx80/golden/`; the multicast DNS
-test is in `integration/mdns/` (`uv run pytest integration/mdns`); Beebium end-to-end
+test is in `integration/mdns/` (`uv run pytest integration/mdns`); the
+test that a vanished sender gives up the raw TCP input, with Docker, is in
+`integration/keepalive/` (`uv run pytest integration/keepalive`); Beebium end-to-end
 tests are in `integration/beebium/` and are not part of `uv run pytest`.
 
 ## Development
