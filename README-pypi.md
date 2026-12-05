@@ -32,7 +32,8 @@ uvx papyrium serve
 ```
 
 or install the `papyrium` command for good with `uv tool install papyrium`
-(or `pipx install papyrium`, or `pip install papyrium`). The one
+(or `pipx install papyrium`, or `pip install papyrium`, with Python 3.12 or
+later, which uv fetches for itself where the system's is older). The one
 `papyrium` distribution brings the command and every printer model, font,
 transport and output.
 
