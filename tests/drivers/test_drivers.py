@@ -92,7 +92,9 @@ def test_printers_without_esc_dollar_obey_everything_else_the_cups_driver_sends(
 
 @pytest.mark.parametrize("model_name", WITHOUT_ABSOLUTE_MOVES)
 def test_printers_without_esc_dollar_garble_the_cups_driver_as_the_real_ones_do(model_name):
-    # Each band is placed with ESC $; ignored, each image runs on from the last.
+    # Each band is placed with ESC $. Ignored, a band's first image prints at
+    # the left margin, where the line feed before it left the head, and its
+    # second runs on from the first instead of filling in its odd columns.
     assert _compare(model_name, "cups-epson9-120x72dpi-Letter").fidelity < 0.5
 
 
