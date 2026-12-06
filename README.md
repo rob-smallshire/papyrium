@@ -97,8 +97,8 @@ Each emulator reaches Papyrium in its own way, and
 [a guide for each](docs/guides/README.md) takes you
 through it:
 
-- [Beebium](docs/guides/beebium.md): a Network Printer, over TCP
-- [MAME](docs/guides/mame.md): its printout as a TCP connection, or a file
+- [Beebium](docs/guides/beebium.md): a Network Printer, over TCP, or its serial port over RFC 2217
+- [MAME](docs/guides/mame.md): its printout or serial port as a TCP connection, or a file
 - [BeebEm](docs/guides/beebem.md): a printer file Papyrium follows
 - [B-em](docs/guides/b-em.md): a printer file Papyrium follows
 - [beebjit](docs/guides/beebjit.md): its `beebjit.printer` file
@@ -190,6 +190,34 @@ extracted from their firmware, the LC-10 making some of its typefaces from
 others as the printer does. The Proprinter II borrows the LC-10's until
 its own are to hand. Any font can be replaced by a dot font file, with
 `-M font=PATH`.
+
+## Printing from a real computer
+
+A real vintage computer can print to Papyrium too, from either of its
+printer ports.
+
+**From its parallel port**, through
+[papyrium-pico-bridge](https://github.com/drdpj/papyrium-pico-bridge), by
+drdpj: a Raspberry Pi Pico 2 W that plugs into the computer's printer port
+as a printer and sends every byte over WiFi to Papyrium. It finds the
+printer by itself if Papyrium is served with `--advertise`, and holds the
+computer's BUSY line while Papyrium is out of reach, so nothing is lost.
+It has been built and used with a BBC Micro.
+
+**From its serial port**, over a serial cable to a USB serial adapter on
+the machine running Papyrium, which is then a serial printer:
+
+```sh
+uv run papyrium serve -t serial -T device=/dev/ttyUSB0 --model epson-fx80
+```
+
+It shows the computer it is busy on DTR and with XON/XOFF, as 1980s serial
+printers did, at 9600 baud, 8N1, unless told otherwise.
+[The serial guide](docs/guides/serial.md) covers the
+cable, the BBC's `*FX5,2`, USB serial devices, virtual null-modem cables
+for emulators, serial servers on the network, and the `rfc2217` transport,
+an RFC 2217 server for senders whose serial port is carried over the
+network.
 
 ## Printing from anything on the network
 
