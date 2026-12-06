@@ -141,38 +141,40 @@ async def test_every_connection_is_kept_alive(monkeypatch):
     assert len(kept_alive) == 1
 
 
-async def test_a_connection_dropped_for_silence_passes_the_turn_on(caplog):
+class _VanishedSender:
     # A keepalive that goes unanswered fails the read with ETIMEDOUT.
-    class _VanishedSender:
-        async def read(self, size):
-            raise TimeoutError(60, "Operation timed out")
+    async def read(self, size):
+        raise TimeoutError(60, "Operation timed out")
 
+
+class _Writer:
+    def __init__(self, sock):
+        self._sock = sock
+
+    def get_extra_info(self, name):
+        return {"peername": ("192.0.2.1", 4000), "socket": self._sock}[name]
+
+    def close(self):
+        pass
+
+    async def wait_closed(self):
+        # A closed transport gives back the error it failed with.
+        raise TimeoutError(60, "Operation timed out")
+
+
+async def _serve_a_vanished_sender(transport):
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        await transport._listener._handle(_VanishedSender(), _Writer(sock))
+
+
+async def test_a_connection_dropped_for_silence_passes_the_turn_on(caplog):
     transport = _make_transport()
-    await transport._pump(_VanishedSender(), ("192.0.2.1", 4000))
+    await _serve_a_vanished_sender(transport)
     assert "connection from ('192.0.2.1', 4000) failed" in caplog.text
+    assert not transport._listener._turn.locked()
 
 
 async def test_closing_a_connection_dropped_for_silence_raises_nothing():
-    import socket
-
-    class _VanishedSender:
-        async def read(self, size):
-            raise TimeoutError(60, "Operation timed out")
-
-    class _Writer:
-        def __init__(self, sock):
-            self._sock = sock
-
-        def get_extra_info(self, name):
-            return {"peername": ("192.0.2.1", 4000), "socket": self._sock}[name]
-
-        def close(self):
-            pass
-
-        async def wait_closed(self):
-            # A closed transport gives back the error it failed with.
-            raise TimeoutError(60, "Operation timed out")
-
-    transport = _make_transport()
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        await transport._handle(_VanishedSender(), _Writer(sock))
+    await _serve_a_vanished_sender(_make_transport())
