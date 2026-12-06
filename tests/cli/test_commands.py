@@ -90,6 +90,25 @@ def test_serve_rejects_an_unknown_transport_option(run, tmp_path):
     assert "colour" in result.output
 
 
+@pytest.mark.parametrize(
+    "transport_options",
+    [["-t", "serial", "-T", "device=/dev/null"], ["-t", "file-follow", "-T", "filepath=x.prn"]],
+)
+def test_serve_refuses_to_advertise_a_transport_with_nothing_to_announce(
+    run, tmp_path, transport_options
+):
+    result = run("serve", "--output-dir", str(tmp_path), *transport_options, "--advertise")
+    assert result.exit_code == 78
+    assert "nothing to advertise" in result.output
+    assert not (tmp_path / "job-0001").exists()
+
+
+def test_raw_tcp_can_be_advertised():
+    from papyrium.cli import advertisable_protocols
+
+    assert advertisable_protocols("raw-tcp") == ("appsocket",)
+
+
 def test_serve_rejects_a_malformed_transport_option(run, tmp_path):
     result = run("serve", "--output-dir", str(tmp_path), "-T", "port")
     assert result.exit_code != 0

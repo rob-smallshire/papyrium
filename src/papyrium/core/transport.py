@@ -79,6 +79,15 @@ class Transport(Extension):
         """
         return {}
 
+    @classmethod
+    def endpoint_protocols(cls) -> tuple[str, ...]:
+        """The protocols senders speak at this transport's endpoints, such as ``appsocket``.
+
+        Empty for a transport that does not listen on the network, which
+        then has nothing to advertise.
+        """
+        return ()
+
     def endpoints(self) -> tuple[Endpoint, ...]:
         """Where this transport listens while open; none for one off the network."""
         return ()

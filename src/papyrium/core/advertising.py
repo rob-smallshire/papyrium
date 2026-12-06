@@ -56,6 +56,11 @@ class Advertiser(Extension):
     def _kind(cls) -> str:
         return "advertiser"
 
+    @classmethod
+    def announces(cls, protocol: str) -> bool:
+        """Whether this advertiser can describe an endpoint speaking *protocol*."""
+        return False
+
     @abstractmethod
     async def start(self, advertisement: Advertisement) -> None:
         """Announce *advertisement* until :meth:`stop`."""

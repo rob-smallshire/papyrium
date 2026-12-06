@@ -81,6 +81,10 @@ class RawTcpTransport(Transport):
     def all_interfaces_options(cls) -> dict[str, str]:
         return {"host": ""}
 
+    @classmethod
+    def endpoint_protocols(cls) -> tuple[str, ...]:
+        return (APPSOCKET,)
+
     def endpoints(self) -> tuple[Endpoint, ...]:
         if self._server is None:
             return ()

@@ -111,6 +111,12 @@ class TransportConformance:
             assert isinstance(endpoints, tuple)
             assert all(isinstance(endpoint, Endpoint) for endpoint in endpoints)
 
+    async def test_endpoints_speak_the_protocols_it_names(self):
+        transport = self.make_transport()
+        async with transport:
+            protocols = {endpoint.protocol for endpoint in transport.endpoints()}
+        assert protocols <= set(type(transport).endpoint_protocols())
+
     async def test_iteration_ends_after_close(self):
         transport = self.make_transport()
         async with transport:

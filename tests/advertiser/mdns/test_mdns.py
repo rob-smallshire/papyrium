@@ -200,3 +200,10 @@ def test_a_printer_without_a_model_says_only_that_it_is_papyrium():
         "note": "Papyrium virtual printer",
         "uuid": "00000000-0000-4000-8000-000000000001",
     }
+
+
+def test_announces_raw_printing_and_nothing_it_has_no_service_type_for():
+    from papyrium.advertiser.mdns import MdnsAdvertiser
+
+    assert MdnsAdvertiser.announces("appsocket")
+    assert not MdnsAdvertiser.announces("rfc2217")

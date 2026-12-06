@@ -203,6 +203,8 @@ def serve(
     records the model and options asked for, so that ``render`` can print
     it wherever that model is installed.
     """
+    if advertise:
+        _require_advertisable(transport_name)
     transport = TRANSPORTS.create(
         transport_name,
         transport_options_for(transport_name, transport_options, advertise=advertise),
@@ -277,6 +279,31 @@ def _serving_model(
         installed,
     )
     return None
+
+
+def advertisable_protocols(transport_name: str) -> tuple[str, ...]:
+    """The protocols of *transport_name*'s endpoints that the advertiser can announce."""
+    advertiser_class = ADVERTISERS.plugin_class(_DEFAULT_ADVERTISER_NAME)
+    return tuple(
+        protocol
+        for protocol in TRANSPORTS.plugin_class(transport_name).endpoint_protocols()
+        if advertiser_class.announces(protocol)
+    )
+
+
+def _require_advertisable(transport_name: str) -> None:
+    """Refuse ``--advertise`` for a transport with no endpoint the advertiser can announce."""
+    if advertisable_protocols(transport_name):
+        return
+    protocols = TRANSPORTS.plugin_class(transport_name).endpoint_protocols()
+    why = (
+        f"the {_DEFAULT_ADVERTISER_NAME} advertiser cannot announce {', '.join(protocols)}"
+        if protocols
+        else "it does not listen on the network"
+    )
+    raise ConfigurationError(
+        f"the {transport_name} transport has nothing to advertise: {why}; leave out --advertise"
+    )
 
 
 def transport_options_for(

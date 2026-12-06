@@ -176,6 +176,10 @@ class MdnsAdvertiser(Advertiser):
     picks a free variant, and the name actually registered is logged.
     """
 
+    @classmethod
+    def announces(cls, protocol: str) -> bool:
+        return protocol in SERVICE_TYPES
+
     def __init__(
         self,
         name: str,
