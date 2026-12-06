@@ -83,10 +83,14 @@ def test_other_failures_to_set_the_lines_are_raised():
 
 async def test_opens_a_real_device_with_the_installed_version(serial_link):
     received = asyncio.Queue()
+    lost = asyncio.get_running_loop().create_future()
 
     class Protocol(asyncio.Protocol):
         def data_received(self, data):
             received.put_nowait(data)
+
+        def connection_lost(self, exc):
+            lost.set_result(exc)
 
     transport, _ = await shim.create_serial_connection(Protocol, serial_link.device, baudrate=9600)
     try:
@@ -96,7 +100,9 @@ async def test_opens_a_real_device_with_the_installed_version(serial_link):
         assert await serial_link.receive(1) == b"\x13"
         assert shim.set_ready_lines(transport, True) is serial_link.has_modem_lines
     finally:
-        transport.close()
+        # Windows opens a port exclusively, so the next test needs it closed.
+        shim.abort(transport)
+        assert await asyncio.wait_for(lost, 2) is None
 
 
 class _AbortablePort:
