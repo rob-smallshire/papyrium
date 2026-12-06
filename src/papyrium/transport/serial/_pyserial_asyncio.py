@@ -36,6 +36,19 @@ __all__ = [
 _NO_MODEM_LINES_ERRNOS = frozenset({errno.ENOTTY, errno.EINVAL})
 
 
+def _port_errors() -> tuple[type[BaseException], ...]:
+    """What pyserial raises from a device that fails: OSError, and termios.error,
+    which is not one, where the system has termios."""
+    try:
+        import termios
+    except ImportError:
+        return (OSError,)
+    return (OSError, termios.error)
+
+
+_PORT_ERRORS = _port_errors()
+
+
 def takes_loop(create: Callable[..., Any]) -> bool:
     """Whether *create* is 0.6's ``create_serial_connection``, which takes the loop."""
     return "loop" in inspect.signature(create).parameters
@@ -104,6 +117,8 @@ def abort(transport: asyncio.BaseTransport) -> None:
     if port is not None:
         try:
             port.reset_output_buffer()
-        except OSError as error:
+        except _PORT_ERRORS as error:
+            # A device that has gone, as a USB adapter unplugged, has no
+            # output to discard; it is aborted all the same.
             logger.warning("cannot discard output not yet sent on %s: %s", port.port, error)
     transport.abort()

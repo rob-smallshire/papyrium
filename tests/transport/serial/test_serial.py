@@ -162,10 +162,14 @@ async def test_a_device_that_goes_away_is_opened_again_when_it_returns(tmp_path,
         assert await pty.receive(1) == XON
         await pty.far_end.send(b"ONE")
         assert await receive(transport, 3) == b"ONE"
-        pty.far_end.hang_up()
         with pty_link() as returned:
-            device_filepath.unlink()
-            device_filepath.symlink_to(returned.device)
+            # The device's name leads to its returned self before the old
+            # one goes, so the transport never reopens a device that has
+            # hung up, which Linux would let it open.
+            replacement_filepath = tmp_path / "replacement"
+            replacement_filepath.symlink_to(returned.device)
+            replacement_filepath.replace(device_filepath)
+            pty.far_end.hang_up()
             assert await returned.receive(1) == XON
             await returned.far_end.send(b"TWO")
             assert await receive(transport, 3) == b"TWO"

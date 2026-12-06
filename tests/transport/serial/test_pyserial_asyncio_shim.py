@@ -135,3 +135,33 @@ def test_abort_without_a_serial_port_only_aborts():
     transport = _AbortableTransport()
     shim.abort(transport)
     assert transport.events == ["aborted"]
+
+
+class _GonePort:
+    port = "/dev/ttyUSB0"
+
+    def __init__(self, error):
+        self._error = error
+
+    def reset_output_buffer(self):
+        raise self._error
+
+
+def _port_errors():
+    errors = [OSError(5, "Input/output error")]
+    try:
+        import termios
+    except ImportError:
+        return errors
+    # pyserial lets termios.error, which is not an OSError, out of a
+    # device that has gone.
+    return [*errors, termios.error(5, "Input/output error")]
+
+
+@pytest.mark.parametrize("error", _port_errors())
+def test_abort_aborts_a_device_that_has_gone(error, caplog):
+    transport = _AbortableTransport()
+    transport.serial = _GonePort(error)
+    shim.abort(transport)
+    assert transport.events == ["aborted"]
+    assert "cannot discard" in caplog.text
