@@ -252,10 +252,16 @@ papyrium: the serial line has no modem lines, so busy is not shown on DTR; XON/X
 ```
 
 To check the cable before involving an emulator, send a line from
-Python:
+Python. Wait for it to go with `flush()` before closing: bytes still on
+their way when a pseudo-terminal closes can be lost.
 
 ```sh
-uvx --from pyserial python -c "import serial; serial.Serial('/tmp/computer').write(b'HELLO\r\n\x0c')"
+uvx --from pyserial python -c "
+import serial
+port = serial.Serial('/tmp/computer')
+port.write(b'HELLO\r\n\x0c')
+port.flush()
+port.close()"
 ```
 
 On Windows, [com0com](https://com0com.sourceforge.net/) makes the pair,
@@ -344,6 +350,7 @@ uvx --from pyserial python -c "
 import serial
 port = serial.serial_for_url('rfc2217://localhost:2217', baudrate=9600)
 port.write(b'HELLO OVER RFC 2217\r\n\x0c')
+port.flush()
 port.close()"
 ```
 
