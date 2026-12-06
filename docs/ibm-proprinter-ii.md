@@ -58,6 +58,17 @@ the others off.
 | 7 | Reserved, always on | |
 | 8 | Reserved, always off (some printers lack it) | |
 
+## Serial interface (TR 1-17 to 1-31)
+
+The printer is parallel; an optional serial interface card (RS-232, or
+RS-232/RS-422) has its own switches, all off at the factory: 9600 bps,
+no parity, 8 data bits, 1 stop bit, XON/XOFF. The card sends XOFF (DC3)
+when busy (buffer full, out of paper or an error) and XON (DC1) when
+ready again. With DTR pacing chosen instead, DTR (pin 20) goes low when
+busy and high when ready; otherwise DTR is simply high while the card
+works. Other rates run from 300 to 19200 bps; parity may be odd, even,
+none or ignored, and 7 data bits or 2 stop bits may be chosen.
+
 ## Character faces
 
 ### Draft (TR 4-1)
