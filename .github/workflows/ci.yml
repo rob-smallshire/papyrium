@@ -15,13 +15,28 @@ on:
 
 jobs:
   test:
-    name: Test on ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    name: Test on ${{ matrix.os }} / Python ${{ matrix.python-version }} / pyserial-asyncio ${{ matrix.pyserial-asyncio }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.12", "3.13", "3.14"]
+        pyserial-asyncio: ["locked"]
+        include:
+          # PyPI's pyserial-asyncio is 0.6 until 1.0 is released, and a
+          # released papyrium must work with it; 0.6 polls on Windows.
+          - os: ubuntu-latest
+            python-version: "3.13"
+            pyserial-asyncio: "0.6"
+          - os: windows-latest
+            python-version: "3.13"
+            pyserial-asyncio: "0.6"
+    env:
+      # The serial links each runner must provide, so the serial tests fail
+      # rather than skip without them: pseudo-terminals on Linux and macOS,
+      # a com0com port pair, with modem lines, on Windows.
+      PAPYRIUM_REQUIRE_SERIAL_CAPABILITIES: ${{ matrix.os == 'windows-latest' && 'port-pair' || 'pty' }}
 
     steps:
       - uses: actions/checkout@v6
@@ -42,6 +57,17 @@ jobs:
         # distribution rather than the source tree. That catches packaging
         # bugs such as missing package data (fonts) or entry points.
         run: uv sync --no-install-project
+
+      - name: Install pyserial-asyncio ${{ matrix.pyserial-asyncio }} over the locked one
+        if: matrix.pyserial-asyncio != 'locked'
+        run: uv pip install "pyserial-asyncio==${{ matrix.pyserial-asyncio }}"
+
+      - name: Create a virtual serial port pair (com0com)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./.github/scripts/install-com0com.ps1 -PortA COM10 -PortB COM11
+          "PAPYRIUM_TEST_SERIAL_PORT_PAIR=COM10,COM11" >> $env:GITHUB_ENV
 
       - name: Run namespace-init guard
         shell: bash
