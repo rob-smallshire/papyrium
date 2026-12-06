@@ -4,13 +4,18 @@ How to print from a BBC Micro emulator to Papyrium, one guide for each:
 
 | Emulator | How it reaches Papyrium | Live? | Guide |
 |---|---|---|---|
-| Beebium | a TCP connection to `papyrium serve` | yes | [beebium.md](beebium.md) |
-| MAME | a TCP connection, or a file Papyrium follows | yes | [mame.md](mame.md) |
+| Beebium | a TCP connection to `papyrium serve`, from its printer port or, by RFC 2217, its serial port | yes | [beebium.md](beebium.md) |
+| MAME | a TCP connection, from its printer or serial port, or a file Papyrium follows | yes | [mame.md](mame.md) |
 | BeebEm | a file Papyrium follows | yes | [beebem.md](beebem.md) |
 | B-em | a file Papyrium follows | yes, in blocks | [b-em.md](b-em.md) |
 | beebjit | a file Papyrium follows | at exit | [beebjit.md](beebjit.md) |
 | b2 | a saved file, printed or sent | no | [b2.md](b2.md) |
 | jsbeeb | none yet | no | [jsbeeb.md](jsbeeb.md) |
+
+A real BBC Micro, or anything else that prints to a serial printer,
+reaches Papyrium over a serial cable or the network, as described in
+[serial.md](serial.md). An emulator with a serial port can be served the
+same way.
 
 ## Papyrium
 
@@ -40,7 +45,9 @@ PRINT "HELLO"
 VDU 3
 ```
 
-`*FX5,1` chooses the parallel printer, the default on a Model B. `VDU 2`
+`*FX5,1` chooses the parallel printer, the default on a Model B;
+`*FX5,2` chooses a serial printer, on the RS423 port
+([serial.md](serial.md)). `VDU 2`
 sends everything printed to the screen to the printer as well, until `VDU
 3`. `VDU 1,n` sends one byte to the printer alone, so escape sequences go
 as `VDU 1,27,1,69` (ESC E, emphasized on an Epson printer), and a form

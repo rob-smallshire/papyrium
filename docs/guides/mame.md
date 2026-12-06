@@ -40,6 +40,34 @@ MAME writes each byte as it prints. Name a file that does not exist yet:
 MAME overwrites an existing file from its start without shortening it, so
 an older, longer printout's end would be left behind it.
 
+## From the serial port
+
+A BBC printing to a serial printer (`*FX5,2`) sends to its RS423 port.
+MAME puts a null modem in that slot and sends what crosses it to a
+"bitbanger", which takes the same `socket.` addresses as the printout.
+The bytes arrive plain, with no protocol around them, so Papyrium's
+default `raw-tcp` transport takes them:
+
+```sh
+papyrium serve
+mame bbcb -rs423 null_modem -bitb socket.127.0.0.1:9100
+```
+
+On the BBC, choose the serial printer and its speed before printing:
+
+```
+*FX5,2
+*FX8,7
+```
+
+The null modem's own baud rate and framing must match the BBC's. Its
+defaults, 9600 baud and 8N1, match `*FX8,7`, which is also the BBC's
+default; change them in MAME's machine configuration if the BBC is set
+otherwise. Over a plain socket Papyrium cannot show MAME's BBC that it
+is busy, as a serial printer would; it reads far faster than a serial
+line delivers, so it rarely needs to. More on
+printing over a serial line is in [serial.md](serial.md).
+
 ## Print
 
 On the BBC, as described in [the guides' introduction](README.md#on-the-bbc).

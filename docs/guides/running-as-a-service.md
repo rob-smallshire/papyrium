@@ -55,6 +55,9 @@ Give `--output-dir` in full: the default, `papyrium-jobs`, is relative to
 the directory the service starts in. To run a second printer, copy the unit
 under another name, and give it its own `-T port=` and `--output-dir`.
 
+A serial printer is served the same way, with `-T device=` and the
+`dialout` group, as described in [serial.md](serial.md#running-as-a-service).
+
 This was tried with Papyrium 0.4.1 on Debian 13 under systemd 257, in a
 container: the service started at boot, printed a job, ended and printed
 the job in hand when stopped, and was restarted when killed.
