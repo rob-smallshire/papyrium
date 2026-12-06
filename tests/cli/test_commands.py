@@ -92,7 +92,11 @@ def test_serve_rejects_an_unknown_transport_option(run, tmp_path):
 
 @pytest.mark.parametrize(
     "transport_options",
-    [["-t", "serial", "-T", "device=/dev/null"], ["-t", "file-follow", "-T", "filepath=x.prn"]],
+    [
+        ["-t", "serial", "-T", "device=/dev/null"],
+        ["-t", "file-follow", "-T", "filepath=x.prn"],
+        ["-t", "rfc2217", "-T", "port=0"],
+    ],
 )
 def test_serve_refuses_to_advertise_a_transport_with_nothing_to_announce(
     run, tmp_path, transport_options

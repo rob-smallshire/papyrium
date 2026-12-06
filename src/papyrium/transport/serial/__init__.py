@@ -163,7 +163,8 @@ class SerialTransport(Transport):
 
     def set_ready_lines(self, ready: bool) -> bool:
         if self._line is None:
-            return False
+            # No device to tell; it is told afresh when it is opened again.
+            return True
         try:
             return shim.set_ready_lines(self._line, ready)
         except OSError as error:

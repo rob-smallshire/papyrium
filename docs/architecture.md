@@ -32,6 +32,7 @@ tests.
 |---|---|---|---|
 | Transports deliver bytes | `file-follow` | Follows a file as a sender writes to it, as ``tail -f`` does | [`papyrium.transport.file_follow`](../src/papyrium/transport/file_follow/) |
 |  | `raw-tcp` | Raw TCP printing, by default on port 9100 | [`papyrium.transport.raw_tcp`](../src/papyrium/transport/raw_tcp/) |
+|  | `rfc2217` | An RFC 2217 server, standing in for a serial printer's cable | [`papyrium.transport.rfc2217`](../src/papyrium/transport/rfc2217/) |
 |  | `serial` | A serial line, such as a USB adapter's, as a 1980s serial printer's input | [`papyrium.transport.serial`](../src/papyrium/transport/serial/) |
 | Languages interpret them | `cbm` | The language of Commodore's serial bus printers, as the MPS-803 speaks it | [`papyrium.language.cbm`](../src/papyrium/language/cbm/) |
 |  | `escp` | Epson ESC/P, as spoken by 9-pin dot-matrix printers such as the FX-80 | [`papyrium.language.escp`](../src/papyrium/language/escp/) |
@@ -89,6 +90,7 @@ and their tests under `tests/`, in the same arrangement:
 | [`papyrium.core`](../src/papyrium/core/) | Papyrium's core: the page model, printer models, jobs, spooling and the plug-in axes |
 | [`papyrium.transport.file_follow`](../src/papyrium/transport/file_follow/) | File-follow transport: the bytes an emulator appends to a printer file |
 | [`papyrium.transport.raw_tcp`](../src/papyrium/transport/raw_tcp/) | Raw TCP transport: the JetDirect-style port 9100 byte stream |
+| [`papyrium.transport.rfc2217`](../src/papyrium/transport/rfc2217/) | RFC 2217 transport: a serial printer's input, reached over the network |
 | [`papyrium.transport.serial`](../src/papyrium/transport/serial/) | Serial transport: the bytes a computer sends a serial printer |
 | [`papyrium.language.cbm`](../src/papyrium/language/cbm/) | The Commodore printers' language, as the MPS-803 speaks it over the serial bus |
 | [`papyrium.language.escp`](../src/papyrium/language/escp/) | The Epson ESC/P printer language for 9-pin dot-matrix printers |
