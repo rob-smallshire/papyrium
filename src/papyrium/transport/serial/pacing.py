@@ -10,12 +10,25 @@ cable takes to the BBC's CTS.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
+from collections.abc import AsyncIterator
 from typing import Protocol
 
+from papyrium.core.channel import ChunkChannel
 from papyrium.exception import ConfigurationError
 
-__all__ = ["XON", "XOFF", "BUSY_SIGNALS", "Line", "Pacing", "parse_busy"]
+__all__ = [
+    "XON",
+    "XOFF",
+    "BUSY_SIGNALS",
+    "Line",
+    "PacedInput",
+    "PausableLine",
+    "Pacing",
+    "parse_busy",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +50,16 @@ class Line(Protocol):
 
     def send(self, data: bytes) -> None:
         """Send *data* to the sender."""
+
+
+class PausableLine(Line, Protocol):
+    """A serial line whose reading can be stopped and started again."""
+
+    def pause_reading(self) -> None:
+        """Stop taking bytes from the sender."""
+
+    def resume_reading(self) -> None:
+        """Take bytes from the sender again."""
 
 
 def parse_busy(text: str) -> frozenset[str]:
@@ -110,3 +133,118 @@ class Pacing:
                 "the serial line has no modem lines, so busy is not shown on DTR%s",
                 "; XON/XOFF still shows it" if "xonxoff" in self._busy_signals else "",
             )
+
+
+#: Bytes waiting at which reading stops altogether, for a sender that ignores busy.
+STOP_READING_BYTES = 64 * 1024
+
+_CHUNK_SIZE = 4096
+
+
+class PacedInput:
+    """Holds what a serial sender sends until it is read, pacing the sender meanwhile.
+
+    Bytes handed to :meth:`receive` are iterated in order, and pacing
+    follows the count received but not yet taken by the reader. A sender
+    that ignores busy until *stop_reading* bytes wait has its line paused
+    until they drop to the low-water mark.
+
+    The line may come and go, as a device unplugged or a connection
+    ended; call :meth:`line_opened` each time it is opened.
+    """
+
+    def __init__(
+        self,
+        line: PausableLine,
+        *,
+        busy: frozenset[str],
+        high_water: int,
+        low_water: int,
+        stop_reading: int = STOP_READING_BYTES,
+        capacity: int = 16,
+    ) -> None:
+        self._line = line
+        self._pacing = Pacing(line, busy=busy, high_water=high_water, low_water=low_water)
+        self._low_water = low_water
+        self._stop_reading = stop_reading
+        self._channel = ChunkChannel(capacity)
+        self._received = bytearray()
+        self._arrived = asyncio.Event()
+        self._unread = 0
+        self._reading_stopped = False
+        self._pump: asyncio.Task | None = None
+        #: Where the bytes come from, for messages, such as a device's name.
+        self.place = "the serial line"
+
+    def open(self) -> None:
+        """Start handing on what is received."""
+        self._pump = asyncio.create_task(self._hand_on())
+
+    async def close(self) -> None:
+        """Stop, ending iteration once what was handed on has been read."""
+        if self._pump is not None:
+            self._pump.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._pump
+            self._pump = None
+        self._channel.close()
+
+    def line_opened(self) -> None:
+        """Show a newly opened line whether the printer is ready."""
+        if self._reading_stopped:
+            self._line.pause_reading()
+        self._pacing.start()
+        self._pacing.waiting(self._unread)
+
+    def receive(self, data: bytes) -> None:
+        """Take *data* from the sender."""
+        if not data:
+            return
+        self._received += data
+        self._unread += len(data)
+        self._arrived.set()
+        self._pacing.waiting(self._unread)
+        if self._unread >= self._stop_reading and not self._reading_stopped:
+            logger.warning(
+                "%d bytes are waiting from %s and the sender has not stopped for busy; "
+                "reading stops until they are read",
+                self._unread,
+                self.place,
+            )
+            self._reading_stopped = True
+            self._line.pause_reading()
+
+    def __aiter__(self) -> AsyncIterator[bytes]:
+        return _Chunks(self)
+
+    def _taken(self, chunk: bytes) -> None:
+        self._unread -= len(chunk)
+        self._pacing.waiting(self._unread)
+        if self._reading_stopped and self._unread <= self._low_water:
+            self._reading_stopped = False
+            self._line.resume_reading()
+
+    async def _hand_on(self) -> None:
+        while True:
+            await self._arrived.wait()
+            chunk = bytes(self._received[:_CHUNK_SIZE])
+            del self._received[:_CHUNK_SIZE]
+            if not self._received:
+                self._arrived.clear()
+            await self._channel.send(chunk)
+
+
+class _Chunks:
+    """Iterates the chunks handed on, noting each one taken so pacing can follow."""
+
+    def __init__(self, paced_input: PacedInput) -> None:
+        self._paced_input = paced_input
+        self._chunks = aiter(paced_input._channel)
+
+    def __aiter__(self) -> _Chunks:
+        return self
+
+    async def __anext__(self) -> bytes:
+        chunk = await anext(self._chunks)
+        self._paced_input._taken(chunk)
+        return chunk

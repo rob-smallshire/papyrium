@@ -3,7 +3,7 @@
 import pytest
 
 from papyrium.exception import ConfigurationError
-from papyrium.transport.serial.pacing import XOFF, XON, Pacing, parse_busy
+from papyrium.transport.serial.pacing import XOFF, XON, PacedInput, Pacing, parse_busy
 
 
 class _Line:
@@ -132,3 +132,88 @@ def test_start_again_after_a_reopen_shows_ready_afresh():
 def test_the_marks_must_be_ordered():
     with pytest.raises(ValueError):
         Pacing(_Line(), busy=parse_busy("dtr"), high_water=20, low_water=20)
+
+
+class _PausableLine(_Line):
+    def pause_reading(self):
+        self.events.append(("pause", None))
+
+    def resume_reading(self):
+        self.events.append(("resume", None))
+
+
+async def _take(paced_input, count):
+    taken = bytearray()
+    chunks = aiter(paced_input)
+    while len(taken) < count:
+        taken += await anext(chunks)
+    return bytes(taken)
+
+
+async def test_paced_input_hands_on_what_is_received_in_order():
+    paced_input = PacedInput(
+        _PausableLine(), busy=parse_busy("dtr+xonxoff"), high_water=100, low_water=20
+    )
+    paced_input.open()
+    try:
+        paced_input.receive(b"ONE")
+        paced_input.receive(b"TWO")
+        assert await _take(paced_input, 6) == b"ONETWO"
+    finally:
+        await paced_input.close()
+
+
+async def test_paced_input_shows_busy_until_what_waits_is_taken():
+    line = _PausableLine()
+    paced_input = PacedInput(line, busy=parse_busy("xonxoff"), high_water=100, low_water=20)
+    paced_input.open()
+    try:
+        paced_input.line_opened()
+        paced_input.receive(bytes(150))
+        assert line.events[-1] == ("send", XOFF)
+        await _take(paced_input, 150)
+        assert line.events[-1] == ("send", XON)
+    finally:
+        await paced_input.close()
+
+
+async def test_paced_input_stops_reading_from_a_sender_that_ignores_busy(caplog):
+    line = _PausableLine()
+    paced_input = PacedInput(
+        line, busy=parse_busy("none"), high_water=100, low_water=20, stop_reading=1000
+    )
+    paced_input.open()
+    try:
+        paced_input.receive(bytes(999))
+        assert ("pause", None) not in line.events
+        paced_input.receive(bytes(1))
+        assert line.events.count(("pause", None)) == 1
+        assert "has not stopped" in caplog.text
+        paced_input.receive(bytes(1))
+        assert line.events.count(("pause", None)) == 1
+        await _take(paced_input, 1001)
+        assert line.events[-1] == ("resume", None)
+    finally:
+        await paced_input.close()
+
+
+async def test_a_line_opened_while_reading_is_stopped_is_paused_at_once():
+    line = _PausableLine()
+    paced_input = PacedInput(
+        line, busy=parse_busy("none"), high_water=100, low_water=20, stop_reading=1000
+    )
+    paced_input.open()
+    try:
+        paced_input.receive(bytes(1000))
+        line.events.clear()
+        paced_input.line_opened()
+        assert line.events[0] == ("pause", None)
+    finally:
+        await paced_input.close()
+
+
+async def test_iteration_ends_after_close():
+    paced_input = PacedInput(_PausableLine(), busy=parse_busy("none"), high_water=100, low_water=20)
+    paced_input.open()
+    await paced_input.close()
+    assert [chunk async for chunk in paced_input] == []

@@ -10,11 +10,10 @@ from typing import Any
 
 import serial
 
-from papyrium.core.channel import ChunkChannel
 from papyrium.core.transport import Transport
 from papyrium.exception import ConfigurationError
 from papyrium.transport.serial import _pyserial_asyncio as shim
-from papyrium.transport.serial.pacing import Pacing, parse_busy
+from papyrium.transport.serial.pacing import PacedInput, parse_busy
 
 __all__ = ["SerialTransport", "DEFAULT_BAUDRATE"]
 
@@ -27,11 +26,6 @@ DEFAULT_BAUDRATE = 9600
 #: Busy once this many bytes wait to be read, and ready again at the low-water mark.
 DEFAULT_HIGH_WATER = 2048
 DEFAULT_LOW_WATER = 512
-
-#: Bytes waiting at which reading stops altogether, for a sender that ignores busy.
-_STOP_READING_BYTES = 64 * 1024
-
-_READ_SIZE = 4096
 
 #: How long closing waits for the device to be closed.
 _CLOSE_SECONDS = 2.0
@@ -107,19 +101,19 @@ class SerialTransport(Transport):
         }
         self._busy = parse_busy(busy)
         try:
-            self._pacing = Pacing(self, busy=self._busy, high_water=high_water, low_water=low_water)
+            self._input = PacedInput(
+                self,
+                busy=self._busy,
+                high_water=high_water,
+                low_water=low_water,
+                capacity=capacity,
+            )
         except ValueError as error:
             raise ConfigurationError(f"{name!r}: {error}") from error
-        self._low_water = low_water
+        self._input.place = device
         self._reopen_interval = reopen_interval
-        self._channel = ChunkChannel(capacity)
         self._line: asyncio.Transport | None = None
         self._lost = asyncio.Event()
-        self._received = bytearray()
-        self._arrived = asyncio.Event()
-        #: Bytes received and not yet taken by the reader.
-        self._unread = 0
-        self._reading_stopped = False
         self._closing = False
         self._failure: str | None = None
         self._tasks: list[asyncio.Task] = []
@@ -139,11 +133,9 @@ class SerialTransport(Transport):
         return self._busy
 
     async def open(self) -> None:
+        self._input.open()
         await self._open_line()
-        self._tasks = [
-            asyncio.create_task(self._pump()),
-            asyncio.create_task(self._keep_open()),
-        ]
+        self._tasks = [asyncio.create_task(self._keep_open())]
 
     async def close(self) -> None:
         self._closing = True
@@ -162,10 +154,10 @@ class SerialTransport(Transport):
             except TimeoutError:
                 logger.warning("%s did not close within %g seconds", self._device, _CLOSE_SECONDS)
             self._line = None
-        self._channel.close()
+        await self._input.close()
 
     def __aiter__(self) -> AsyncIterator[bytes]:
-        return _Chunks(self)
+        return aiter(self._input)
 
     # The line that pacing signals on.
 
@@ -182,41 +174,13 @@ class SerialTransport(Transport):
         if self._line is not None:
             self._line.write(data)
 
-    # Receiving.
+    def pause_reading(self) -> None:
+        if self._line is not None:
+            self._line.pause_reading()
 
-    def _receive(self, data: bytes) -> None:
-        self._received += data
-        self._unread += len(data)
-        self._arrived.set()
-        self._pacing.waiting(self._unread)
-        if self._unread >= _STOP_READING_BYTES and not self._reading_stopped:
-            logger.warning(
-                "%d bytes are waiting on %s and the sender has not stopped for busy; "
-                "reading stops until they are read",
-                self._unread,
-                self._device,
-            )
-            self._reading_stopped = True
-            if self._line is not None:
-                self._line.pause_reading()
-
-    def _taken(self, chunk: bytes) -> None:
-        """Note that the reader has taken *chunk*."""
-        self._unread -= len(chunk)
-        self._pacing.waiting(self._unread)
-        if self._reading_stopped and self._unread <= self._low_water:
-            self._reading_stopped = False
-            if self._line is not None:
-                self._line.resume_reading()
-
-    async def _pump(self) -> None:
-        while True:
-            await self._arrived.wait()
-            chunk = bytes(self._received[:_READ_SIZE])
-            del self._received[:_READ_SIZE]
-            if not self._received:
-                self._arrived.clear()
-            await self._channel.send(chunk)
+    def resume_reading(self) -> None:
+        if self._line is not None:
+            self._line.resume_reading()
 
     # Opening, and opening again.
 
@@ -240,11 +204,8 @@ class SerialTransport(Transport):
         self._failure = None
         self._lost.clear()
         self._line = line
-        if self._reading_stopped:
-            line.pause_reading()
         logger.info("reading %s at %s", self._device, _describe(self._settings))
-        self._pacing.start()
-        self._pacing.waiting(self._unread)
+        self._input.line_opened()
 
     def _line_lost(self, line: asyncio.BaseTransport, error: Exception | None) -> None:
         if line is not self._line:
@@ -273,26 +234,10 @@ class _Receiver(asyncio.Protocol):
         self._line = transport
 
     def data_received(self, data: bytes) -> None:
-        self._transport._receive(data)
+        self._transport._input.receive(data)
 
     def connection_lost(self, exc: Exception | None) -> None:
         self._transport._line_lost(self._line, exc)
-
-
-class _Chunks:
-    """Iterates the transport's chunks, noting each one taken so pacing can follow."""
-
-    def __init__(self, transport: SerialTransport) -> None:
-        self._transport = transport
-        self._chunks = aiter(transport._channel)
-
-    def __aiter__(self) -> _Chunks:
-        return self
-
-    async def __anext__(self) -> bytes:
-        chunk = await anext(self._chunks)
-        self._transport._taken(chunk)
-        return chunk
 
 
 def _require(name: str, option: str, value: Any, condition: bool, expected: str) -> None:
