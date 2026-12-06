@@ -110,6 +110,7 @@ png = "papyrium.output.png:PngOutput"
 [project.entry-points."papyrium.transport"]
 file-follow = "papyrium.transport.file_follow:FileFollowTransport"
 raw-tcp = "papyrium.transport.raw_tcp:RawTcpTransport"
+serial = "papyrium.transport.serial:SerialTransport"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -181,6 +182,7 @@ testpaths = [
     "tests/core",
     "tests/transport/file_follow",
     "tests/transport/raw_tcp",
+    "tests/transport/serial",
     "tests/cli",
     "tests/output/png",
     "tests/font/draft_9",
@@ -218,3 +220,5 @@ select = ["E", "F", "W", "I"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["papyrium"]
+# pyserial's top-level module, not papyrium.transport.serial beside it.
+known-third-party = ["serial", "serial_asyncio"]

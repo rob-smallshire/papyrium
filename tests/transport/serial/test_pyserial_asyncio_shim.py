@@ -97,3 +97,35 @@ async def test_opens_a_real_device_with_the_installed_version(serial_link):
         assert shim.set_ready_lines(transport, True) is serial_link.has_modem_lines
     finally:
         transport.close()
+
+
+class _AbortablePort:
+    def __init__(self, events):
+        self.port = "COM3"
+        self._events = events
+
+    def reset_output_buffer(self):
+        self._events.append("discarded")
+
+
+class _AbortableTransport:
+    def __init__(self, port=None):
+        self.events = []
+        if port is not None:
+            self.serial = port(self.events)
+
+    def abort(self):
+        self.events.append("aborted")
+
+
+def test_abort_discards_output_before_aborting():
+    # 0.6 drains the port's output on the event loop even when aborting.
+    transport = _AbortableTransport(_AbortablePort)
+    shim.abort(transport)
+    assert transport.events == ["discarded", "aborted"]
+
+
+def test_abort_without_a_serial_port_only_aborts():
+    transport = _AbortableTransport()
+    shim.abort(transport)
+    assert transport.events == ["aborted"]

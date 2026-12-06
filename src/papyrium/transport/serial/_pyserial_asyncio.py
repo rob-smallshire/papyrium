@@ -4,8 +4,10 @@ pyserial-asyncio 0.6, the release on PyPI, passes the event loop to
 ``create_serial_connection`` and cannot open ``rfc2217://`` URLs; 1.0
 takes no loop and opens them. Their transports otherwise share what the
 serial transport uses: ``write``, ``pause_reading``, ``resume_reading``,
-``close`` and, for a serial device, the pyserial port as ``serial``.
-0.6's ``is_reading`` raises NotImplementedError, so it is never called.
+``abort`` and, for a serial device, the pyserial port as ``serial``.
+0.6's ``is_reading`` raises NotImplementedError, so it is never called,
+and 0.6 waits on the event loop for the port's output to drain even when
+aborting, so output is discarded first (see :func:`abort`).
 """
 
 from __future__ import annotations
@@ -13,13 +15,22 @@ from __future__ import annotations
 import asyncio
 import errno
 import inspect
+import logging
 from collections.abc import Awaitable, Callable
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 import serial_asyncio
 
-__all__ = ["create_serial_connection", "set_ready_lines", "takes_loop", "unsupported_reason"]
+logger = logging.getLogger(__name__)
+
+__all__ = [
+    "abort",
+    "create_serial_connection",
+    "set_ready_lines",
+    "takes_loop",
+    "unsupported_reason",
+]
 
 #: The errors a device without modem lines, such as a pseudo-terminal, gives.
 _NO_MODEM_LINES_ERRNOS = frozenset({errno.ENOTTY, errno.EINVAL})
@@ -79,3 +90,20 @@ def _installed_version() -> str:
         return version("pyserial-asyncio")
     except PackageNotFoundError:
         return "the version installed"
+
+
+def abort(transport: asyncio.BaseTransport) -> None:
+    """Close *transport* at once, discarding output not yet sent.
+
+    pyserial-asyncio 0.6 waits, on the event loop, for the port's output
+    to drain before closing it, even when aborting, so output the far end
+    never takes, as a pseudo-terminal's master that is not read, would
+    hang it; the port's output is discarded first.
+    """
+    port = getattr(transport, "serial", None)
+    if port is not None:
+        try:
+            port.reset_output_buffer()
+        except OSError as error:
+            logger.warning("cannot discard output not yet sent on %s: %s", port.port, error)
+    transport.abort()

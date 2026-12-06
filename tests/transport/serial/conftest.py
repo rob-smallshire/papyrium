@@ -6,7 +6,6 @@ auto-injected into ``sys.path``. Inserting both here lets tests import
 shared helpers.
 """
 
-import contextlib
 import os
 import sys
 from pathlib import Path
@@ -19,7 +18,7 @@ for _path in (_TESTS_DIRPATH, _WORKSPACE_ROOT_DIRPATH):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from serial_links import PtyFarEnd, SerialFarEnd, SerialLink  # noqa: E402
+from serial_links import PORT_PAIR_ENV_VAR, port_pair_link, pty_link  # noqa: E402
 
 # Serial links stand for host capabilities, not platforms, as in
 # pyserial-asyncio's own tests. A test needing a capability this host lacks
@@ -33,7 +32,6 @@ from serial_links import PtyFarEnd, SerialFarEnd, SerialLink  # noqa: E402
 #              PAPYRIUM_TEST_SERIAL_PORT_PAIR, such as COM10,COM11; the
 #              transport opens the first.
 REQUIRE_CAPABILITIES_ENV_VAR = "PAPYRIUM_REQUIRE_SERIAL_CAPABILITIES"
-PORT_PAIR_ENV_VAR = "PAPYRIUM_TEST_SERIAL_PORT_PAIR"
 CAPABILITIES = ("pty", "port-pair")
 
 
@@ -73,32 +71,6 @@ def pytest_report_header(config):
         f"serial capabilities: {', '.join(available) or 'none'}"
         f" (required: {', '.join(required) or 'none'})"
     ]
-
-
-@contextlib.contextmanager
-def pty_link():
-    import tty
-
-    master_fd, slave_fd = os.openpty()
-    tty.setraw(slave_fd)
-    try:
-        # slave_fd stays open, so the far end sees no hang-up when the
-        # transport closes its own handle on the device.
-        yield SerialLink(os.ttyname(slave_fd), PtyFarEnd(master_fd), has_modem_lines=False)
-    finally:
-        with contextlib.suppress(OSError):
-            os.close(master_fd)
-        os.close(slave_fd)
-
-
-@contextlib.contextmanager
-def port_pair_link():
-    near, far = (port.strip() for port in os.environ[PORT_PAIR_ENV_VAR].split(","))
-    far_end = SerialFarEnd(far)
-    try:
-        yield SerialLink(near, far_end, has_modem_lines=True)
-    finally:
-        far_end.close()
 
 
 @pytest.fixture(params=CAPABILITIES)

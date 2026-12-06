@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import select
 from dataclasses import dataclass
 
 import serial
+
+#: Names the two joined ports of a port pair, such as COM10,COM11.
+PORT_PAIR_ENV_VAR = "PAPYRIUM_TEST_SERIAL_PORT_PAIR"
 
 #: How long a far end waits for bytes before deciding they are not coming.
 TIMEOUT_SECONDS = 2.0
@@ -91,3 +95,29 @@ class SerialLink:
                 raise TimeoutError(f"{bytes(received)!r} of the {count} bytes expected")
             received += await self.far_end.read(remaining)
         return bytes(received)
+
+
+@contextlib.contextmanager
+def pty_link():
+    import tty
+
+    master_fd, slave_fd = os.openpty()
+    tty.setraw(slave_fd)
+    try:
+        # slave_fd stays open, so the far end sees no hang-up when the
+        # transport closes its own handle on the device.
+        yield SerialLink(os.ttyname(slave_fd), PtyFarEnd(master_fd), has_modem_lines=False)
+    finally:
+        with contextlib.suppress(OSError):
+            os.close(master_fd)
+        os.close(slave_fd)
+
+
+@contextlib.contextmanager
+def port_pair_link():
+    near, far = (port.strip() for port in os.environ[PORT_PAIR_ENV_VAR].split(","))
+    far_end = SerialFarEnd(far)
+    try:
+        yield SerialLink(near, far_end, has_modem_lines=True)
+    finally:
+        far_end.close()
